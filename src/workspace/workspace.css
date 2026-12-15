@@ -1,0 +1,228 @@
+/* 工作区左侧固定活动栏，右侧由可拖动分栏承载侧边内容和编辑器。 */
+.workspace {
+    --workspace-activity-size: 36px; /* 取 VS Code ActivitybarPart 的 FLOATING_ACTIVITYBAR_WIDTH 和 FLOATING_ACTION_HEIGHT。 */
+    --workspace-activity-lane: 8px; /* 取 VS Code ActivitybarPart 的 FLOATING_LANE。 */
+    --workspace-card-border: 1px; /* 取 VS Code floatingPanels.css 的浮动卡片边框宽度。 */
+    --workspace-card-radius: 8px; /* 取 VS Code floatingPanels.css 使用的 cornerRadius.large，见 baseSizes.ts。 */
+    --workspace-margin: 4px; /* VS Code layoutService.ts 的 FLOATING_PANEL_MARGIN，用于窗格之间及外侧留白。 */
+    --workspace-small-radius: 4px; /* VS Code baseSizes.ts 的 cornerRadius.small，用于关闭按钮和活动按钮。 */
+    box-sizing: border-box; /* 将窗口边缘的留白计入工作区总尺寸。 */
+    padding-inline: var(--workspace-margin); /* 保留浮动面板左右留白，标题栏从窗口顶边开始。 */
+    display: grid; /* 标题栏横跨顶部，活动栏和分栏共用主区域，状态栏横跨底部。 */
+    grid-template-columns: calc(var(--workspace-activity-size) + var(--workspace-activity-lane)) minmax(0, 1fr); /* 按 VS Code 浮动活动栏的按钮宽度与横向留白分配列宽。 */
+    grid-template-rows: 35px minmax(0, 1fr) 28px; /* 标题栏取 VS Code 自绘标题栏高度，状态栏高度包含底部留白。 */
+    height: 100%; /* 以父容器高度分配主区域和状态栏，避免内容撑高整个页面。 */
+    overflow: hidden; /* 将内容滚动限制在各自区域内部。 */
+    color: var(--theme-color-text); /* 侧栏和编辑器中的普通文字默认沿用主题正文色。 */
+    background: var(--theme-color-surface); /* VS Code 2026 主题的状态栏与侧边栏同色，底部直接透出框架底色。 */
+    font-size: 13px; /* VS Code browser/media/part.css 的工作区字号。 */
+}
+
+/* 标题栏左侧用于拖动窗口，右侧集中放置三个窗口控制按钮。 */
+.workspace-title-bar {
+    margin-inline: calc(-1 * var(--workspace-margin)); /* 抵消工作区两侧留白，让拖动区和关闭按钮贴到窗口边缘。 */
+    display: flex; /* 将窗口拖动区域和控制按钮横向排列 */
+    grid-column: 1 / -1; /* 让标题栏横跨整个工作区顶部 */
+    user-select: none; /* 拖动窗口时避免意外选择界面文本 */
+}
+
+/* 空白拖动区占满窗口控制按钮左侧的全部空间。 */
+.workspace-title-drag {
+    flex: 1; /* 让可拖动区域占满标题栏剩余宽度 */
+}
+
+/* 让三个按钮随标题栏撑满整行，悬停背景下方不留空白。 */
+.workspace-window-controls {
+    display: flex; /* 横向排列最小化、最大化和关闭按钮 */
+}
+
+/* 普通窗口按钮使用透明底色，悬停时再显示操作反馈。 */
+.workspace-window-control {
+    display: flex; /* 让 Lucide 图标参与按钮内布局 */
+    align-items: center; /* 将窗口图标垂直居中 */
+    justify-content: center; /* 将窗口图标水平居中 */
+    width: 45px; /* 沿用老项目窗口按钮的点击宽度 */
+    padding: 0; /* 移除默认内边距以保持按钮尺寸准确 */
+    border: 0; /* 移除浏览器默认按钮边框 */
+    color: var(--theme-color-text); /* 使用主题正文色绘制细线图标 */
+    background: transparent; /* 未悬停时融入标题栏背景 */
+}
+
+/* 普通窗口按钮悬停时使用与活动入口一致的轻量反馈。 */
+.workspace-window-control:hover {
+    background: var(--theme-color-activity-active); /* 使用主题悬停底色突出按钮范围 */
+}
+
+/* 关闭按钮悬停时使用独立的红色警示效果。 */
+.workspace-window-close:hover {
+    color: var(--theme-color-close-foreground); /* 在红色背景上使用高对比度图标 */
+    background: var(--theme-color-close-hover); /* 使用主题关闭色突出危险操作 */
+}
+
+/* 活动栏按注册顺序显示入口，面板折叠后仍可点击入口重新展开。 */
+.workspace-activity-bar {
+    background: var(--theme-color-surface); /* 保留活动栏自己的面板底色，实测改为透明会改变左侧圆角边缘的颜色。 */
+    padding-block: calc(var(--workspace-activity-lane) / 2 - var(--workspace-card-border)); /* floatingPanels.css 的活动栏顶部留白扣除边框。 */
+    overflow-y: auto; /* 高度不足时允许滚动到其他入口。 */
+    scrollbar-width: none; /* 保留活动按钮的完整宽度。 */
+    display: flex; /* 让活动入口按固定间距排布，空间不足时由整栏滚动。 */
+    flex-direction: column; /* 按注册顺序从上到下显示入口。 */
+    align-items: center; /* 参考 VS Code floatingPanels.css，将入口居中放入浮动活动栏。 */
+    gap: 8px; /* 取 VS Code ActivitybarPart 的 FLOATING_ACTION_GAP。 */
+    border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 参考 VS Code 浮动活动栏的四边轮廓。 */
+    border-radius: var(--workspace-card-radius); /* 面板收起时四角完整，活动栏独立成卡。 */
+}
+
+/* 活动入口统一呈现调用方提供的图标。 */
+.workspace-activity {
+    flex-shrink: 0; /* 活动入口较多时保持相同的点击高度。 */
+    border-radius: var(--workspace-small-radius); /* 选中和悬停底色使用主题小圆角，与活动栏外框区分。 */
+    width: var(--workspace-activity-size); /* 按钮宽度取活动栏图标列宽，两侧留白由外层提供。 */
+    height: var(--workspace-activity-size); /* 与按钮宽度相同，形成方形点击区域。 */
+    font-size: 24px; /* VS Code ActivitybarPart.ICON_SIZE，文字图标也按图标尺寸显示。 */
+    line-height: 1; /* 行高与图标字号相等，避免字体默认行距把图标挤出按钮中心。 */
+    padding: calc((var(--workspace-activity-size) - 1em) / 2); /* 将图标居中放入活动按钮。 */
+    border: 0; /* 活动入口靠底色标记选中状态，去掉原生按钮外框。 */
+    color: var(--theme-color-text-muted); /* 未选中入口使用次要文字颜色。 */
+    background: transparent; /* 透出活动栏统一底色。 */
+    cursor: pointer; /* 提示入口可以切换或收起侧边栏。 */
+}
+
+/* 展开时保留活动栏右边框作为接缝，收起后恢复完整圆角。见 floatingPanels.css 的 .activitybar.left。 */
+.workspace[data-sidebar-visible="true"] .workspace-activity-bar {
+    border-radius: var(--workspace-card-radius) 0 0 var(--workspace-card-radius); /* 展开时右侧改为直角，与侧边栏上下边框连续相接。 */
+}
+
+.workspace-activity[data-active="true"],
+.workspace-activity:hover,
+.workspace-editor-close:hover {
+    color: var(--theme-color-text); /* 选中或悬停时由次要文字色切回正文色，突出可操作的按钮。 */
+    background: var(--theme-color-activity-active); /* 选中入口取主题的活动按钮底色，悬停时复用该色标出点击范围。 */
+}
+
+/* 分栏区域占满活动栏右侧空间，并让拖动条跟随当前主题。 */
+.workspace-split {
+    --focus-border: var(--theme-color-accent); /* 使用主题强调色标记正在拖动的分栏。 */
+}
+
+/* 侧边面板显示当前活动入口注册的内容。 */
+.workspace-sidebar {
+    background: var(--theme-color-surface); /* 保留侧栏自己的面板底色，实测改为透明会改变右侧圆角边缘的颜色。 */
+    box-sizing: border-box; /* 将浮动卡片边框计入 Allotment 分配的尺寸。 */
+    border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 参考 VS Code floatingPanels.css 的卡片轮廓。 */
+    border-left: 0; /* floatingPanels.css 的 .sidebar.left 将接缝交给活动栏绘制。 */
+    border-radius: 0 var(--workspace-card-radius) var(--workspace-card-radius) 0; /* 只保留侧边栏外侧圆角。 */
+    height: 100%; /* 侧栏随分栏铺满高度，使左右两栏的上下边框对齐。 */
+    overflow: auto; /* 面板内容过高时仅在面板内滚动。 */
+}
+
+/* 编辑器区域将标签和当前视图组织为上下两行。 */
+.workspace-editor-area {
+    margin-left: var(--workspace-margin); /* 参考 floatingPanels.css 的编辑区左侧间距，给拖动条留出空间。 */
+    overflow: hidden; /* 标签背景和内容都裁剪在编辑区圆角内。 */
+    background: var(--theme-color-background); /* 编辑区使用主题工作区底色。 */
+    box-sizing: border-box; /* 将浮动卡片边框计入 Allotment 分配的尺寸。 */
+    border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 参考 VS Code floatingPanels.css 的卡片轮廓。 */
+    border-radius: var(--workspace-card-radius); /* 外框与侧栏使用同一圆角，内侧标签由外框裁剪。 */
+    display: grid; /* 标签行按内容定高，剩余高度全部交给当前编辑器。 */
+    grid-template-rows: auto minmax(0, 1fr); /* 没有打开的编辑器时不占用标签行。 */
+    height: 100%; /* 编辑区随分栏铺满高度，使外框底部与侧栏齐平。 */
+}
+
+/* 标签区按打开顺序横向排列编辑器。 */
+.workspace-editor-tabs:not(:empty) {
+    --tab-radius: calc(6px + var(--workspace-card-border)); /* VS Code modernUI/browser/media/connectedEditorTabs.css 的标签上角和底部反向圆角，取 baseSizes.ts 的 medium 加描边。 */
+    height: calc(24px + 2 * var(--workspace-margin) - var(--workspace-card-border)); /* connectedEditorTabs.css 浮动行高，顶部边框由外框绘制。 */
+    padding-right: 8px; /* 仅在末尾保留 tabs.css 的 size80，首个标签按 connectedEditorTabs.css 贴齐编辑区左边缘。 */
+    overflow-y: hidden; /* 标签行只允许横向滚动。 */
+    scrollbar-width: none; /* 横向滚动条不挤占标签行高度。 */
+    display: flex; /* 让所有标签保持在同一行，超宽时横向浏览。 */
+    overflow-x: auto; /* 标签过多时允许横向滚动。 */
+    background: var(--theme-color-tab-strip); /* 连体标签的底板。 */
+    box-shadow: inset 0 calc(-1 * var(--workspace-card-border)) var(--theme-color-border); /* 选中标签覆盖下方分隔线。 */
+}
+
+/* 每个标签包含编辑器名称和独立的关闭按钮。 */
+.workspace-editor-tab {
+    padding-right: var(--workspace-margin); /* connectedEditorTabs.css 的 28px 操作区扣除 20px 按钮后，两侧各留 4px。 */
+    display: flex; /* 让标题和关闭按钮并排，各自响应点击。 */
+    align-items: center; /* 垂直对齐标签内的两个按钮。 */
+    flex-shrink: 0; /* 避免标签被压缩到无法阅读。 */
+    color: var(--theme-color-text-muted); /* 非当前标签使用次要文字颜色。 */
+}
+
+/* 当前标签使用主要文字颜色标识正在显示的编辑器。 */
+.workspace-editor-tab[data-active="true"] {
+    position: relative; /* 底部两端的反向圆角跟随当前标签。 */
+    border-inline: var(--workspace-card-border) solid var(--theme-color-border); /* 只描绘当前标签左右轮廓，顶部沿用编辑区外框，底部与内容连通。 */
+    margin-inline: calc(-1 * var(--workspace-card-border)); /* 切换标签时文字位置不变。 */
+    border-radius: var(--tab-radius) var(--tab-radius) 0 0; /* 上角沿用连体标签半径，下角留给两侧反向弧线衔接。 */
+    color: var(--theme-color-text); /* 当前标签使用正文色，与其他标签的次要文字色区分。 */
+    background: var(--theme-color-background); /* 让当前标签与编辑器视图衔接。 */
+}
+
+/* 参考 connectedEditorTabs.css 的 .tab:first-child.active，左侧轮廓由编辑器外框绘制。 */
+.workspace-editor-tab[data-active="true"]:first-child {
+    border-top-left-radius: 0; /* 让选中底色铺到外框圆角内侧，避免两层圆角之间露出标签栏底色。 */
+}
+
+/* 参考 connectedEditorTabs.css 的肩部曲线，让标签两侧的描边平滑接入编辑区。 */
+.workspace-editor-tab[data-active="true"]:not(:first-child)::before,
+.workspace-editor-tab[data-active="true"]::after {
+    content: ""; /* 生成两侧弧线的绘图区域，不向标签标题添加文字。 */
+    position: absolute; /* 弧线画在标签外侧，不占用相邻标签的排列空间。 */
+    bottom: 0; /* 弧线底边与标签栏分隔线对齐。 */
+    width: var(--tab-radius); /* 每侧向外延伸一个半径，刚好容纳四分之一圆。 */
+    height: var(--tab-radius); /* 高度与宽度相同，使弧线与上角保持相同曲率。 */
+    pointer-events: none; /* 弧线覆盖相邻标签时，点击仍交给下方按钮。 */
+    background: radial-gradient(circle at top left, transparent calc(var(--tab-radius) - var(--workspace-card-border)), var(--theme-color-border) 0 var(--tab-radius), var(--theme-color-background) 0); /* 圆内透明以露出标签栏，半径末端用一条边框色圆弧过渡到编辑区底色。 */
+}
+
+.workspace-editor-tab[data-active="true"]:not(:first-child)::before {
+    right: 100%; /* 左侧弧线紧贴标签左边缘，延伸到相邻标签下方。 */
+}
+
+.workspace-editor-tab[data-active="true"]::after {
+    left: 100%; /* 右侧弧线从当前标签右边缘开始。 */
+    transform: scaleX(-1); /* 水平镜像左侧弧线，让右侧沿相反方向接入分隔线。 */
+}
+
+/* 标签名称按钮负责切换当前编辑器。 */
+.workspace-editor-select {
+    font: inherit; /* 覆盖浏览器按钮的默认字体，让标签标题沿用工作区字体和字号。 */
+    padding: 0 var(--workspace-margin) 0 6px; /* modernUI/browser/media/tabs.css 的 size60 左缩进，右侧留出关闭按钮间距。 */
+    height: 100%; /* 标题的整个高度都能点击，避免只能点中文字。 */
+    border: 0; /* 标题与关闭按钮共用标签轮廓，去掉原生标题按钮边框。 */
+    color: inherit; /* 跟随标签的普通或选中状态。 */
+    background: transparent; /* 透出标签底色。 */
+    cursor: pointer; /* 提示点击标题可以切换编辑器。 */
+}
+
+/* 关闭按钮只移除所在标签对应的编辑器。 */
+.workspace-editor-close {
+    padding: 2px; /* VS Code modernUI/browser/media/tabs.css 为关闭图标两侧预留的点击空间。 */
+    font: 16px/1 sans-serif; /* VS Code modernUI/browser/media/tabs.css 的关闭图标尺寸。 */
+    width: 20px; /* 16px 图标加两侧各 2px 的点击空间。 */
+    border-radius: var(--workspace-small-radius); /* 悬停时的底色沿用活动按钮的小圆角。 */
+    border: 0; /* 去掉原生关闭按钮外框，避免挤占图标空间。 */
+    color: inherit; /* 跟随标签的文字颜色。 */
+    background: transparent; /* 透出标签底色。 */
+    cursor: pointer; /* 提示点击此处会关闭标签。 */
+}
+
+/* 当前编辑器视图占据标签下方的全部可用空间。 */
+.workspace-editor-view {
+    overflow: auto; /* 业务内容过大时仅在视图内部滚动。 */
+}
+
+/* 状态栏按注册顺序显示简短的当前语言文本。 */
+.workspace-status-bar {
+    display: flex; /* 让状态条目按注册顺序排成一行。 */
+    grid-column: 1 / -1; /* 让状态栏横跨整个工作区底部。 */
+    align-items: center; /* 垂直居中状态文本。 */
+    column-gap: calc(2 * (5px + 3px)); /* 按 VS Code statusbarpart.css 的标签内边距和外边距计算相邻文本距离。 */
+    padding: 0 calc(12px - var(--workspace-margin)) var(--workspace-margin); /* floatingPanels.css 的 .statusbar.matches-shell-background，左右扣除外层留白。 */
+    overflow: hidden; /* 避免状态文本改变工作区整体尺寸。 */
+    color: var(--theme-color-text-muted); /* 状态信息使用次要文字颜色。 */
+    font-size: 12px; /* 取 VS Code statusbarpart.css 的状态栏字号。 */
+}

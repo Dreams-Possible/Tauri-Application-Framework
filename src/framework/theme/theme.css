@@ -1,21 +1,31 @@
-/* 页面选择浅色主题时，为所有上层界面提供统一的浅色语义变量。 */
+/* 浅色主题配色参考 VS Code extensions/theme-defaults/themes/2026-light.json。 */
 :root[data-theme="light"] {
-    color-scheme: light; /* 让浏览器原生控件使用浅色配色 */
+    color-scheme: light; /* 让浏览器原生控件跟随当前主题 */
     --theme-color-background: #FFFFFF; /* 应用工作区的底色 */
     --theme-color-surface: #FAFAFD; /* 面板和卡片等承载内容的底色 */
+    --theme-color-activity-active: #D6D6D6; /* 活动栏中选中按钮的底色 */
+    --theme-color-tab-strip: #F0F0F3; /* 编辑器顶部标签栏的底色 */
     --theme-color-text: #202020; /* 正文和主要标题的文字颜色 */
     --theme-color-text-muted: #606060; /* 辅助说明等次要文字的颜色 */
     --theme-color-accent: #0069CC; /* 链接和主要交互的强调颜色 */
-    --theme-color-border: #F0F1F2; /* 面板分隔线和控件边界的颜色 */
+    --theme-color-close-hover: #C50F1F; /* 浅色主题中关闭窗口按钮的悬停底色 */
+    --theme-color-close-foreground: #FFFFFF; /* 关闭窗口按钮悬停时的高对比度图标颜色 */
+    --theme-color-surface-border: #E4E5E6; /* 浮动面板外框和活动栏接缝，取 surface.border */
+    --theme-color-border: #F0F1F2; /* 标签与编辑区之间的分隔线 */
 }
 
-/* 页面选择深色主题时，为所有上层界面提供统一的深色语义变量。 */
+/* 深色主题配色参考 VS Code extensions/theme-defaults/themes/2026-dark.json。 */
 :root[data-theme="dark"] {
-    color-scheme: dark; /* 让浏览器原生控件使用深色配色 */
+    color-scheme: dark; /* 让浏览器原生控件跟随当前主题 */
     --theme-color-background: #121314; /* 应用工作区的底色 */
     --theme-color-surface: #191A1B; /* 面板和卡片等承载内容的底色 */
+    --theme-color-activity-active: #313233; /* 活动栏中选中按钮的底色 */
+    --theme-color-tab-strip: #202122; /* 编辑器顶部标签栏的底色 */
     --theme-color-text: #BBBEBF; /* 正文和主要标题的文字颜色 */
     --theme-color-text-muted: #8C8C8C; /* 辅助说明等次要文字的颜色 */
     --theme-color-accent: #48A0C7; /* 链接和主要交互的强调颜色 */
-    --theme-color-border: #2A2B2C; /* 面板分隔线和控件边界的颜色 */
+    --theme-color-close-hover: #E81123; /* 深色主题中关闭窗口按钮的悬停底色 */
+    --theme-color-close-foreground: #FFFFFF; /* 关闭窗口按钮悬停时的高对比度图标颜色 */
+    --theme-color-surface-border: #242526; /* 浮动面板外框和活动栏接缝，取 surface.border */
+    --theme-color-border: #2A2B2C; /* 标签与编辑区之间的分隔线 */
 }

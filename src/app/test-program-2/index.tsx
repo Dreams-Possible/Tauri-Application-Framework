@@ -1,0 +1,88 @@
+// 第二个测试程序验证多个活动入口和多个编辑器标签可以独立使用。
+import { Bug } from "lucide-react";
+import {
+    registerTranslations,
+    useI18n,
+} from "../../framework/i18n";
+import {
+    registerActivity,
+    registerEditor,
+    registerStatus,
+    useWorkspace,
+} from "../../workspace";
+import "./test-program-2.css";
+
+// 注册第二个测试程序自身的中英文文本。
+registerTranslations({
+    "zh-CN": {
+        "test-program-2": "测试程序二",
+        "test-program-2.openEditor": "打开第二个测试编辑器",
+        "test-program-2.message": "第二个测试程序已打开。",
+        "test-program-2.status": "两个测试程序已注册",
+    },
+    "en-US": {
+        "test-program-2": "Test Program Two",
+        "test-program-2.openEditor": "Open second test editor",
+        "test-program-2.message": "The second test program is open.",
+        "test-program-2.status": "Two test programs registered",
+    },
+});
+
+// 第二个侧边面板只负责打开自己的编辑器。
+function TestProgram2Sidebar() {
+    const { translate } = useI18n();
+    const { openEditor } = useWorkspace();
+
+    // 打开第二个测试编辑器，不影响第一个程序的已打开标签。
+    function openTestEditor(): void {
+        openEditor("test-program-2");
+    }
+
+    return (
+        <section className="test-program-2-sidebar">
+            <h2>{translate("test-program-2")}</h2>
+            <button
+                type="button"
+                className="test-program-2-button"
+                onClick={openTestEditor}
+            >
+                {translate("test-program-2.openEditor")}
+            </button>
+        </section>
+    );
+}
+
+// 第二个测试编辑器提供独立于第一个程序的可见内容。
+function TestProgram2Editor() {
+    const { translate } = useI18n();
+
+    return (
+        <section className="test-program-2-editor">
+            <h1>{translate("test-program-2")}</h1>
+            <p>{translate("test-program-2.message")}</p>
+        </section>
+    );
+}
+
+// 注册第二个活动入口和对应侧边面板。
+registerActivity({
+    id: "test-program-2",
+    icon: (
+        <Bug
+            size={20}
+            aria-hidden={true}
+        />
+    ),
+    sidebar: <TestProgram2Sidebar />,
+});
+
+// 注册第二个可独立打开的编辑器。
+registerEditor({
+    id: "test-program-2",
+    view: <TestProgram2Editor />,
+});
+
+// 在状态栏标记两个测试程序都已完成注册。
+registerStatus({
+    id: "test-program-2.status",
+});

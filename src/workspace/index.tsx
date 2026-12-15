@@ -1,0 +1,298 @@
+// 集中注册工作区条目，并提供活动栏、侧边面板、编辑器和状态栏的统一布局。
+import {
+    createContext,
+    useContext,
+    useState,
+} from "react";
+import type { ReactNode } from "react";
+import { Allotment } from "allotment";
+import "allotment/dist/style.css";
+import {
+    registerTranslations,
+    useI18n,
+} from "../framework/i18n";
+import { TitleBar } from "./TitleBar";
+import "./workspace.css";
+
+// 一个活动栏入口及点击后在侧边区域显示的内容。
+export interface ActivityRegistration {
+    id: string;
+    icon: ReactNode;
+    sidebar: ReactNode;
+}
+
+// 一个可以通过工作区 API 打开的业务编辑器。
+export interface EditorRegistration {
+    id: string;
+    view: ReactNode;
+}
+
+// 一个在状态栏按翻译键显示的静态文本条目。
+export interface StatusRegistration {
+    id: string;
+}
+
+// 已注册编辑器视图可以使用的打开和关闭操作。
+interface WorkspaceContextValue {
+    openEditor: (id: string) => void;
+    closeEditor: (id: string) => void;
+}
+
+// 侧边栏最小宽度来自 VS Code sidebar/sidebarPart.ts 中的 minimumWidth。
+const minimumSidebarWidth = 170;
+
+// 编辑器最小宽度来自 VS Code editor/editor.ts 中的 DEFAULT_EDITOR_MIN_DIMENSIONS.width。
+const minimumEditorWidth = 220;
+
+// 按注册顺序保存活动入口，启动后不提供动态增删。
+const activityRegistrations: ActivityRegistration[] = [];
+
+// 按注册顺序保存可供打开的编辑器，启动后不提供动态增删。
+const editorRegistrations: EditorRegistration[] = [];
+
+// 按注册顺序保存状态文本，启动后不提供动态增删。
+const statusRegistrations: StatusRegistration[] = [];
+
+// 让已注册的编辑器视图操作包含自己的工作区。
+const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined);
+
+// 注册工作区自身需要的无障碍名称，业务条目仍统一使用各自的 id 查询文本。
+registerTranslations({
+    "zh-CN": {
+        "workspace.activityBar": "活动栏",
+        "workspace.closeEditor": "关闭编辑器",
+        "workspace.minimize": "最小化",
+        "workspace.maximize": "最大化或还原",
+        "workspace.closeWindow": "关闭窗口",
+    },
+    "en-US": {
+        "workspace.activityBar": "Activity bar",
+        "workspace.closeEditor": "Close editor",
+        "workspace.minimize": "Minimize",
+        "workspace.maximize": "Maximize or restore",
+        "workspace.closeWindow": "Close window",
+    },
+});
+
+// 在写入前拒绝同类条目中的重复 id，避免界面入口指向不唯一。
+function ensureUniqueId(
+    registrations: { id: string }[],
+    id: string,
+): void {
+    for (const registration of registrations) {
+        if (registration.id === id) {
+            throw new Error(`工作区条目 ID 重复：${id}`);
+        }
+    }
+}
+
+// 注册一个活动入口，点击后在侧边区域显示调用方提供的面板。
+export function registerActivity(registration: ActivityRegistration): void {
+    ensureUniqueId(activityRegistrations, registration.id);
+    activityRegistrations.push(registration);
+}
+
+// 注册一个编辑器定义，之后可由其 id 在工作区中打开。
+export function registerEditor(registration: EditorRegistration): void {
+    ensureUniqueId(editorRegistrations, registration.id);
+    editorRegistrations.push(registration);
+}
+
+// 注册一个状态文本，工作区使用其 id 获取当前语言的显示内容。
+export function registerStatus(registration: StatusRegistration): void {
+    ensureUniqueId(statusRegistrations, registration.id);
+    statusRegistrations.push(registration);
+}
+
+// 组合已注册的工作区条目，并维护活动入口和编辑器标签的当前状态。
+export function Workspace() {
+    const { translate } = useI18n();
+    // 参考 VS Code layout.ts，首次布局取窗口宽度的四分之一，上限为 300px。
+    const [preferredSidebarWidth] = useState(() => {
+        return Math.min(300, window.innerWidth / 4);
+    });
+    const [activeActivityId, setActiveActivityId] = useState<string | undefined>(
+        activityRegistrations[0]?.id,
+    );
+    const [sidebarVisible, setSidebarVisible] = useState(activityRegistrations.length > 0);
+
+    // 拖动分隔条收起或展开侧边栏时，同步活动按钮和面板接缝。
+    function handlePaneVisibility(index: number, visible: boolean): void {
+        if (index === 0) {
+            setSidebarVisible(visible);
+        }
+    }
+    const [openEditorIds, setOpenEditorIds] = useState<string[]>([]);
+    const [activeEditorId, setActiveEditorId] = useState<string | undefined>(undefined);
+
+    // 将已注册但尚未打开的编辑器加入标签区，并把焦点切换到该编辑器。
+    function openEditor(id: string): void {
+        const exists = editorRegistrations.some((registration) => {
+            return registration.id === id;
+        });
+
+        if (!exists) {
+            throw new Error(`未注册的工作区编辑器：${id}`);
+        }
+
+        if (!openEditorIds.includes(id)) {
+            setOpenEditorIds([...openEditorIds, id]);
+        }
+
+        setActiveEditorId(id);
+    }
+
+    // 移除指定编辑器标签；关闭当前标签时切换到相邻的已打开标签。
+    function closeEditor(id: string): void {
+        const closingIndex = openEditorIds.indexOf(id);
+
+        if (closingIndex < 0) {
+            return;
+        }
+
+        const remainingIds = openEditorIds.filter((editorId) => {
+            return editorId !== id;
+        });
+        setOpenEditorIds(remainingIds);
+
+        if (activeEditorId === id) {
+            const nextActiveId = remainingIds[closingIndex] ?? remainingIds[closingIndex - 1];
+            setActiveEditorId(nextActiveId);
+        }
+    }
+
+    const activeActivity = activityRegistrations.find((registration) => {
+        return registration.id === activeActivityId;
+    });
+    const activeEditor = editorRegistrations.find((registration) => {
+        return registration.id === activeEditorId;
+    });
+    const controls: WorkspaceContextValue = {
+        openEditor: openEditor,
+        closeEditor: closeEditor,
+    };
+
+    return (
+        <WorkspaceContext.Provider value={controls}>
+            <div className="workspace" data-sidebar-visible={sidebarVisible}>
+                <TitleBar />
+                <nav
+                    className="workspace-activity-bar"
+                    aria-label={translate("workspace.activityBar")}
+                >
+                    {activityRegistrations.map((registration) => {
+                        const isActive = sidebarVisible && registration.id === activeActivityId;
+
+                        // 再次点击当前入口收起侧边栏，点击其他入口直接切换面板。
+                        function selectActivity(): void {
+                            setActiveActivityId(registration.id);
+                            setSidebarVisible(!isActive);
+                        }
+
+                        return (
+                            <button
+                                key={registration.id}
+                                type="button"
+                                className="workspace-activity"
+                                data-active={isActive}
+                                aria-label={translate(registration.id)}
+                                aria-pressed={isActive}
+                                aria-expanded={isActive}
+                                title={translate(registration.id)}
+                                onClick={selectActivity}
+                            >
+                                {registration.icon}
+                            </button>
+                        );
+                    })}
+                </nav>
+
+                <Allotment
+                    className="workspace-split"
+                    separator={false}
+                    onVisibleChange={handlePaneVisibility}
+                >
+                    <Allotment.Pane
+                        visible={sidebarVisible}
+                        snap={true}
+                        preferredSize={preferredSidebarWidth}
+                        minSize={minimumSidebarWidth}
+                    >
+                        <aside className="workspace-sidebar">
+                            {activeActivity?.sidebar}
+                        </aside>
+                    </Allotment.Pane>
+                    <Allotment.Pane minSize={minimumEditorWidth}>
+                        <main className="workspace-editor-area">
+                            <div className="workspace-editor-tabs">
+                                {openEditorIds.map((id) => {
+                                    const isActive = id === activeEditorId;
+
+                                    // 标签主体用于切换当前显示的编辑器。
+                                    function selectEditor(): void {
+                                        setActiveEditorId(id);
+                                    }
+
+                                    // 标签末尾按钮只关闭当前这一项编辑器。
+                                    function closeCurrentEditor(): void {
+                                        closeEditor(id);
+                                    }
+
+                                    return (
+                                        <div
+                                            key={id}
+                                            className="workspace-editor-tab"
+                                            data-active={isActive}
+                                        >
+                                            <button
+                                                type="button"
+                                                className="workspace-editor-select"
+                                                aria-pressed={isActive}
+                                                onClick={selectEditor}
+                                            >
+                                                {translate(id)}
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="workspace-editor-close"
+                                                aria-label={translate("workspace.closeEditor")}
+                                                title={translate("workspace.closeEditor")}
+                                                onClick={closeCurrentEditor}
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <section className="workspace-editor-view">
+                                {activeEditor?.view}
+                            </section>
+                        </main>
+                    </Allotment.Pane>
+                </Allotment>
+
+                <footer className="workspace-status-bar">
+                    {statusRegistrations.map((registration) => {
+                        return (
+                            <span key={registration.id}>
+                                {translate(registration.id)}
+                            </span>
+                        );
+                    })}
+                </footer>
+            </div>
+        </WorkspaceContext.Provider>
+    );
+}
+
+// 让已注册的编辑器视图打开或关闭工作区中的编辑器。
+export function useWorkspace(): WorkspaceContextValue {
+    const context = useContext(WorkspaceContext);
+
+    if (!context) {
+        throw new Error("useWorkspace 必须在 Workspace 内使用");
+    }
+
+    return context;
+}

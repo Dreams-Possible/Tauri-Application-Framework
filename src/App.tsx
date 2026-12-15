@@ -1,38 +1,20 @@
-import reactLogo from "./assets/react.svg";
+// 应用组合根只负责挂载全局语言、主题和工作区界面。
+import { I18nProvider } from "./framework/i18n";
+import { ThemeProvider } from "./framework/theme";
+import { Workspace } from "./workspace";
+import "./app/test-program";
+import "./app/test-program-2";
 import "./App.css";
 
-// 当前主窗口显示模板欢迎页。
+// 将业务注册的条目放入统一工作区，形成应用的主窗口内容。
 function App() {
-  return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
-
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img
-            src="/vite.svg"
-            className="logo vite"
-            alt="Vite logo"
-          />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img
-            src="/tauri.svg"
-            className="logo tauri"
-            alt="Tauri logo"
-          />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img
-            src={reactLogo}
-            className="logo react"
-            alt="React logo"
-          />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
-    </main>
-  );
+    return (
+        <I18nProvider initialLanguage="zh-CN">
+            <ThemeProvider initialTheme="light">
+                <Workspace />
+            </ThemeProvider>
+        </I18nProvider>
+    );
 }
 
 export default App;
