@@ -1,6 +1,9 @@
 // 创建、读取和更新应用配置文件，发现无效配置时可备份旧文件并恢复默认值。
 import { data } from "../../platform";
 
+// 所有配置文件统一保存在应用数据目录的这个文件夹中。
+export const CONFIG_DIRECTORY = "configs";
+
 // 配置文件中一个设置项可以保存的值。
 export type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
 // 一组按名称保存的设置项，也可以作为某个设置项的值。
@@ -83,7 +86,7 @@ function parseValues(text: string, defaults: JsonObject) {
 // 将整份配置写回对应文件，覆盖上一次保存的内容。
 function writeAll(name: string, values: JsonObject) {
     const contents = `${JSON.stringify(values, null, 2)}\n`;
-    return data.write(["configs", `${name}.json`], contents);
+    return data.write([CONFIG_DIRECTORY, `${name}.json`], contents);
 }
 
 // 取出初始化时登记的默认设置，找不到时报告这份配置尚未初始化。
@@ -111,15 +114,15 @@ export async function initialize(
 
     // 首次使用时直接写入整份默认配置。
     let values = defaultSnapshot;
-    if (await data.exists(["configs", fileName])) {
-        const text = await data.read(["configs", fileName]);
+    if (await data.exists([CONFIG_DIRECTORY, fileName])) {
+        const text = await data.read([CONFIG_DIRECTORY, fileName]);
         try {
             // 保留有效设置，补齐缺失项，过滤未声明的设置。
             values = parseValues(text, defaultSnapshot);
         } catch (error) {
             // 先备份原文件。恢复成功后，调用方可以继续读取默认设置。
             const backupName = invalidFileName(name);
-            await data.rename(["configs", fileName], ["configs", backupName]);
+            await data.rename([CONFIG_DIRECTORY, fileName], [CONFIG_DIRECTORY, backupName]);
             await writeAll(name, defaultSnapshot);
             defaultConfigs.set(name, defaultSnapshot);
             throw new Error(`无效配置已备份为 ${backupName}，已恢复默认设置：${String(error)}`);
@@ -134,7 +137,7 @@ export async function initialize(
 // 读取整份配置，在返回结果中补齐缺失项并忽略未声明的设置。
 export async function readAll(name: string): Promise<JsonObject> {
     const defaults = getDefaults(name);
-    const text = await data.read(["configs", `${name}.json`]);
+    const text = await data.read([CONFIG_DIRECTORY, `${name}.json`]);
     return parseValues(text, defaults);
 }
 

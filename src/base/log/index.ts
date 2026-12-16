@@ -1,6 +1,9 @@
 // 将运行消息显示在控制台，日志文件初始化后也按记录顺序保存。
 import { data } from "../../platform";
 
+// 所有运行日志统一保存在应用数据目录的这个文件夹中。
+export const LOG_DIRECTORY = "logs";
+
 // 日志消息的四种级别。
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
@@ -13,7 +16,7 @@ let writeQueue: Promise<void> = Promise.resolve();
 function queueWrite(fileName: string, contents: string): Promise<void> {
     // 追加本次排队的日志内容。
     function operation() {
-        return data.append(["logs", fileName], contents);
+        return data.append([LOG_DIRECTORY, fileName], contents);
     }
 
     // 将写入错误报告到控制台，让后续日志继续写入。

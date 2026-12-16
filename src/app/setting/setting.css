@@ -19,3 +19,130 @@
     background: var(--theme-color-background); /* 使用主题工作区底色。 */
     font: inherit; /* 沿用工作区统一字体和字号。 */
 }
+
+/* 数据管理窗口将目录操作栏与可滚动列表分开排列。 */
+.data-management {
+    box-sizing: border-box; /* 将窗口内边距计入内容高度。 */
+    height: 100%; /* 使用前置窗口正文提供的全部空间。 */
+    min-height: 240px; /* 小窗口下仍保留基本的目录浏览空间。 */
+    padding: 16px; /* 分隔目录内容与前置窗口边框。 */
+    display: grid; /* 固定操作栏并让目录区域占用剩余高度。 */
+    grid-template-rows: auto minmax(0, 1fr); /* 操作栏按内容高度排列，列表可以独立滚动。 */
+    gap: 12px; /* 分隔目录操作栏和目录内容。 */
+}
+
+/* 目录操作栏依次排列返回、当前路径和删除操作。 */
+.data-management-toolbar {
+    display: grid; /* 让当前路径在两侧操作之间自适应。 */
+    grid-template-columns: auto minmax(0, 1fr) auto; /* 两侧按钮按文字宽度排列，中间路径收缩。 */
+    align-items: center; /* 垂直对齐路径文字和操作按钮。 */
+    gap: 8px; /* 分隔相邻的目录操作。 */
+}
+
+/* 目录操作按钮沿用设置窗口的小型控件样式。 */
+.data-management-toolbar > button,
+.data-management-open {
+    padding: 5px 10px; /* 提供清晰的按钮点击区域。 */
+    border: 1px solid var(--theme-color-surface-border); /* 使用主题边框标识按钮轮廓。 */
+    border-radius: 4px; /* 与设置窗口下拉框圆角保持一致。 */
+    color: var(--theme-color-text); /* 使用主题正文颜色显示操作名称。 */
+    background: var(--theme-color-surface); /* 使用面板底色区分目录列表。 */
+    font: inherit; /* 沿用设置窗口统一字体。 */
+    cursor: pointer; /* 表明按钮可以执行目录操作。 */
+}
+
+/* 没有可用操作时保留按钮位置但降低视觉强调。 */
+.data-management-toolbar > button:disabled {
+    opacity: 0.5; /* 明确表示当前操作不可用。 */
+    cursor: default; /* 禁用状态下不显示可点击指针。 */
+}
+
+/* 当前路径只占一行，过长时保留两侧操作按钮。 */
+.data-management-path {
+    overflow: hidden; /* 隐藏超出中间列的目录文字。 */
+    color: var(--theme-color-text-muted); /* 使用次要文字颜色显示位置提示。 */
+    text-overflow: ellipsis; /* 用省略号提示完整路径未全部显示。 */
+    white-space: nowrap; /* 避免路径换行挤压目录列表。 */
+}
+
+/* 删除按钮使用与关闭操作一致的危险操作悬停色。 */
+.data-management-delete:not(:disabled):hover {
+    border-color: var(--theme-color-close-hover); /* 用危险操作颜色提示删除后果。 */
+    color: var(--theme-color-close-foreground); /* 保证悬停时删除文字清晰可读。 */
+    background: var(--theme-color-close-hover); /* 明确突出即将执行删除的按钮。 */
+}
+
+/* 文件和文件夹使用统一的紧凑列表。 */
+.data-management-list {
+    min-height: 0; /* 允许列表在网格剩余空间内滚动。 */
+    margin: 0; /* 移除无序列表默认外边距。 */
+    padding: 0; /* 移除无序列表默认缩进。 */
+    overflow: auto; /* 目录条目过多时只滚动列表。 */
+    border: 1px solid var(--theme-color-surface-border); /* 标识目录内容的显示范围。 */
+    border-radius: 4px; /* 与设置窗口其他控件圆角保持一致。 */
+    list-style: none; /* 使用文件图标替代默认列表标记。 */
+}
+
+/* 每个目录条目包含选择区域和可选的打开操作。 */
+.data-management-entry {
+    display: grid; /* 将选择区域和打开按钮分列。 */
+    grid-template-columns: minmax(0, 1fr) auto; /* 文件名称占用剩余宽度，打开按钮保持内容宽度。 */
+    align-items: center; /* 垂直对齐名称和打开按钮。 */
+    border-bottom: 1px solid var(--theme-color-border); /* 分隔相邻的文件和文件夹。 */
+}
+
+/* 最后一项不再绘制多余底部分隔线。 */
+.data-management-entry:last-child {
+    border-bottom: 0; /* 避免与列表外框形成双重边框。 */
+}
+
+/* 当前选中条目使用工作区统一的选中底色。 */
+.data-management-entry[data-selected="true"] {
+    background: var(--theme-color-menu-hover); /* 明确标识即将被删除的条目。 */
+}
+
+/* 条目主体提供整行名称选择区域。 */
+.data-management-entry-select {
+    min-width: 0; /* 允许长文件名在网格中收缩。 */
+    padding: 8px 10px; /* 提供适合鼠标选择的行高。 */
+    display: flex; /* 水平排列类型图标、名称和用途标识。 */
+    align-items: center; /* 垂直对齐图标和文字。 */
+    gap: 8px; /* 分隔图标、文件名和用途标识。 */
+    border: 0; /* 移除按钮默认边框，保持列表外观。 */
+    color: var(--theme-color-text); /* 使用主题正文颜色显示名称。 */
+    background: transparent; /* 让选中行的底色连续显示。 */
+    font: inherit; /* 沿用设置窗口统一字体。 */
+    text-align: left; /* 文件名称从左侧开始阅读。 */
+    cursor: pointer; /* 表明点击名称可以选择条目。 */
+}
+
+/* 长文件名优先收缩，不影响图标和用途标识。 */
+.data-management-entry-name {
+    min-width: 0; /* 允许文件名使用剩余空间。 */
+    overflow: hidden; /* 隐藏超出可用宽度的名称。 */
+    text-overflow: ellipsis; /* 用省略号提示名称未全部显示。 */
+    white-space: nowrap; /* 保持每个目录条目只有一行。 */
+}
+
+/* 已知用途的文件夹在名称后显示小型说明标签。 */
+.data-management-purpose {
+    flex-shrink: 0; /* 长文件名不会压缩用途说明。 */
+    padding: 1px 6px; /* 为用途文字提供紧凑的标签空间。 */
+    border: 1px solid var(--theme-color-surface-border); /* 区分用途标签和普通文件名。 */
+    border-radius: 4px; /* 与设置窗口控件圆角保持一致。 */
+    color: var(--theme-color-text-muted); /* 用途说明弱于实际目录名称。 */
+    font-size: 12px; /* 使用辅助文字字号显示目录用途。 */
+}
+
+/* 打开按钮与目录条目之间保留少量间距。 */
+.data-management-open {
+    margin-right: 8px; /* 避免打开按钮紧贴列表右边缘。 */
+}
+
+/* 加载、空目录和错误提示占用列表区域并统一对齐。 */
+.data-management-status {
+    margin: 0; /* 移除段落默认外边距。 */
+    padding: 20px; /* 让状态提示与窗口边缘保持距离。 */
+    color: var(--theme-color-text-muted); /* 使用次要文字颜色显示目录状态。 */
+    text-align: center; /* 将无目录内容时的提示居中。 */
+}
