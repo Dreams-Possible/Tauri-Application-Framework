@@ -12,6 +12,8 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![
             data::data_exists,
+            data::data_list,
+            data::data_delete,
             data::data_read,
             data::data_write,
             data::data_append,
