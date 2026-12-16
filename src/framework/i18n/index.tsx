@@ -6,9 +6,29 @@ import {
     useState,
 } from "react";
 import type { ReactNode } from "react";
+import { Config } from "../../base/config";
+import { Log } from "../../base/log";
+import defaultConfig from "./config.json";
 
 // 界面当前支持切换的语言。
 export type Language = "zh-CN" | "en-US";
+
+// 启动时恢复用户选择的语言，配置不可用时仍可用默认语言进入工作区。
+export async function initializeLanguage(): Promise<Language> {
+    try {
+        await Config.initialize("i18n", defaultConfig);
+        const language = await Config.readValue("i18n", "language");
+
+        if (language === "zh-CN" || language === "en-US") {
+            return language;
+        }
+
+        throw new Error(`不支持的语言配置：${String(language)}`);
+    } catch (error) {
+        Log.error(`恢复语言配置失败：${String(error)}`);
+        return "zh-CN";
+    }
+}
 
 // 按语言保存全局翻译键，注册过程不区分文本来自哪个业务。
 const translationTables: Record<Language, Record<string, string>> = {
@@ -29,7 +49,7 @@ interface I18nContextValue {
     translate: (key: string) => string;
 }
 
-// Provider 接收初始语言，并允许上层在切换后保存用户选择。
+// Provider 接收初始语言，并允许上层监听用户切换。
 interface I18nProviderProps {
     initialLanguage: Language;
     onLanguageChange?: (language: Language) => void;
@@ -65,7 +85,7 @@ export function registerTranslations(resources: TranslationResource): void {
     }
 }
 
-// 维护当前界面语言，在语言变化时同步页面标记并通知上层保存选择。
+// 维护当前界面语言，在语言变化时同步页面标记并保存用户选择。
 export function I18nProvider(props: I18nProviderProps) {
     const [language, setLanguage] = useState<Language>(props.initialLanguage);
 
@@ -73,12 +93,19 @@ export function I18nProvider(props: I18nProviderProps) {
         document.documentElement.lang = language;
     }, [language]);
 
-    // 更新可见文本使用的语言，并把新选择交给上层处理。
-    function updateLanguage(nextLanguage: Language): void {
+    // 切换界面语言并通知上层，再保存用户选择。
+    async function updateLanguage(nextLanguage: Language): Promise<void> {
         setLanguage(nextLanguage);
 
         if (props.onLanguageChange) {
             props.onLanguageChange(nextLanguage);
+        }
+
+        // 保存用户选择的语言，写入失败时保留当前界面语言并记录错误。
+        try {
+            await Config.writeValue("i18n", "language", nextLanguage);
+        } catch (error) {
+            Log.error(`保存语言配置失败：${String(error)}`);
         }
     }
 

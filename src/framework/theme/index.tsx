@@ -2,14 +2,34 @@
 import {
     createContext,
     useContext,
-    useEffect,
+    useLayoutEffect,
     useState,
 } from "react";
 import type { ReactNode } from "react";
+import { Config } from "../../base/config";
+import { Log } from "../../base/log";
+import defaultConfig from "./config.json";
 import "./theme.css";
 
 // 界面当前可以选择的内置主题。
 export type Theme = "light" | "dark";
+
+// 启动时恢复用户选择的主题，配置不可用时仍可用默认主题进入工作区。
+export async function initializeTheme(): Promise<Theme> {
+    try {
+        await Config.initialize("theme", defaultConfig);
+        const theme = await Config.readValue("theme", "theme");
+
+        if (theme === "light" || theme === "dark") {
+            return theme;
+        }
+
+        throw new Error(`不支持的主题配置：${String(theme)}`);
+    } catch (error) {
+        Log.error(`恢复主题配置失败：${String(error)}`);
+        return "light";
+    }
+}
 
 // Provider 向界面公开的主题状态和切换操作。
 interface ThemeContextValue {
@@ -17,7 +37,7 @@ interface ThemeContextValue {
     setTheme: (theme: Theme) => void;
 }
 
-// Provider 接收初始主题，并允许上层在切换后保存用户选择。
+// Provider 接收初始主题，并允许上层监听用户切换。
 interface ThemeProviderProps {
     initialTheme: Theme;
     onThemeChange?: (theme: Theme) => void;
@@ -27,20 +47,28 @@ interface ThemeProviderProps {
 // 提供组件间共享主题状态的通道，未挂载 Provider 时保持为空。
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 
-// 维护当前界面主题，在主题变化时更新页面标记并通知上层保存选择。
+// 维护当前界面主题，在主题变化时更新页面标记并保存用户选择。
 export function ThemeProvider(props: ThemeProviderProps) {
     const [theme, setTheme] = useState<Theme>(props.initialTheme);
 
-    useEffect(() => {
+    // 在浏览器绘制界面前应用主题颜色，避免深色界面短暂显示浅色。
+    useLayoutEffect(() => {
         document.documentElement.dataset.theme = theme;
     }, [theme]);
 
-    // 切换界面使用的内置主题，并把新选择交给上层处理。
-    function updateTheme(nextTheme: Theme): void {
+    // 切换界面主题并通知上层，再保存用户选择。
+    async function updateTheme(nextTheme: Theme): Promise<void> {
         setTheme(nextTheme);
 
         if (props.onThemeChange) {
             props.onThemeChange(nextTheme);
+        }
+
+        // 保存用户选择的主题，写入失败时保留当前界面主题并记录错误。
+        try {
+            await Config.writeValue("theme", "theme", nextTheme);
+        } catch (error) {
+            Log.error(`保存主题配置失败：${String(error)}`);
         }
     }
 

@@ -166,3 +166,11 @@ export async function writeValue(
     const normalized = normalize(defaults, values);
     await writeAll(name, normalized);
 }
+
+// 供其他模块初始化配置、读取整份配置或读写单个设置。
+export const Config = {
+    initialize,
+    readAll,
+    readValue,
+    writeValue,
+};
