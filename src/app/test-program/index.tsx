@@ -7,7 +7,7 @@ import {
 } from "../../framework/i18n";
 import { useTheme } from "../../framework/theme";
 import {
-    registerActivity,
+    registerTopActivity,
     registerEditor,
     registerStatus,
     useWorkspace,
@@ -125,7 +125,7 @@ function handleStatusClick(): void {
 }
 
 // 将测试入口及其侧边面板注册到工作区。
-registerActivity({
+registerTopActivity({
     id: "test-program",
     icon: (
         <FlaskConical

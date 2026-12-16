@@ -65,14 +65,34 @@
 .workspace-activity-bar {
     background: var(--theme-color-surface); /* 保留活动栏自己的面板底色，实测改为透明会改变左侧圆角边缘的颜色。 */
     padding-block: calc(var(--workspace-activity-lane) / 2 - var(--workspace-card-border)); /* floatingPanels.css 的活动栏顶部留白扣除边框。 */
-    overflow-y: auto; /* 高度不足时允许滚动到其他入口。 */
-    scrollbar-width: none; /* 保留活动按钮的完整宽度。 */
-    display: flex; /* 让活动入口按固定间距排布，空间不足时由整栏滚动。 */
+    min-height: 0; /* 将超出高度的滚动限制在顶部入口组，底部入口始终可见。 */
+    display: flex; /* 将顶部入口组和底部入口组分别固定在活动栏两端。 */
     flex-direction: column; /* 按注册顺序从上到下显示入口。 */
     align-items: center; /* 参考 VS Code floatingPanels.css，将入口居中放入浮动活动栏。 */
     gap: 8px; /* 取 VS Code ActivitybarPart 的 FLOATING_ACTION_GAP。 */
     border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 参考 VS Code 浮动活动栏的四边轮廓。 */
     border-radius: var(--workspace-card-radius); /* 面板收起时四角完整，活动栏独立成卡。 */
+}
+
+/* 顶部入口独立滚动，避免入口过多时把底部菜单入口挤出活动栏。 */
+.workspace-top-activity-list {
+    min-height: 0; /* 允许顶部组在网格可用高度内收缩。 */
+    display: flex; /* 按注册顺序排列顶部活动入口。 */
+    flex-direction: column; /* 顶部活动入口纵向排列。 */
+    align-items: center; /* 顶部图标与底部图标共用活动栏中线。 */
+    gap: 8px; /* 与原有活动入口间距保持一致。 */
+    overflow-y: auto; /* 仅顶部入口过多时出现滚动。 */
+    scrollbar-width: none; /* 滚动时不挤压活动按钮宽度。 */
+}
+
+/* 底部入口组固定在顶部组之后，不与侧边栏选中状态联动。 */
+.workspace-bottom-activity-list {
+    margin-top: auto; /* 将底部入口推到活动栏下端。 */
+    padding-top: 8px; /* 与最后一个顶部入口保持相同间距。 */
+    display: flex; /* 多个底部入口仍按注册顺序纵向排列。 */
+    flex-direction: column; /* 底部入口从上到下排列。 */
+    align-items: center; /* 底部图标沿用活动栏统一位置。 */
+    gap: 8px; /* 多个底部入口之间保持统一间距。 */
 }
 
 /* 活动入口统一呈现调用方提供的图标。 */
@@ -100,6 +120,53 @@
 .workspace-editor-close:hover {
     color: var(--theme-color-text); /* 选中或悬停时由次要文字色切回正文色，突出可操作的按钮。 */
     background: var(--theme-color-activity-active); /* 选中入口取主题的活动按钮底色，悬停时复用该色标出点击范围。 */
+}
+
+/* 菜单打开时用透明层接收空白区域点击，使菜单可以按常规方式关闭。 */
+.workspace-bottom-activity-menu-backdrop {
+    position: absolute; /* 覆盖当前工作区，不影响窗口外的浏览器区域。 */
+    inset: 0; /* 空白区域任意位置都能关闭菜单。 */
+    z-index: 80; /* 位于普通工作区之上、活动菜单和前置窗口之下。 */
+    padding: 0; /* 透明层不需要按钮内边距。 */
+    border: 0; /* 去掉原生按钮边框，保持工作区外观不变。 */
+    background: transparent; /* 只接收点击，不遮挡或压暗现有内容。 */
+    cursor: default; /* 空白区域只承担关闭菜单操作。 */
+}
+
+/* 底部活动菜单显示在活动栏右侧，并保持在工作区状态栏上方。 */
+.workspace-bottom-activity-menu {
+    position: absolute; /* 菜单相对工作区定位，避免被活动栏滚动区域裁剪。 */
+    left: calc(var(--workspace-activity-size) + var(--workspace-activity-lane) + var(--workspace-margin)); /* 菜单左边缘紧跟活动栏外侧。 */
+    bottom: calc(28px + var(--workspace-margin)); /* 菜单下边缘与底部活动栏区域对齐。 */
+    z-index: 81; /* 菜单显示在透明关闭层上方。 */
+    box-sizing: border-box; /* 将边框计入菜单宽度。 */
+    min-width: 160px; /* 取 VS Code base/browser/ui/menu/menu.ts 的 .monaco-menu 最小宽度，长命令可撑宽菜单。 */
+    padding: var(--workspace-margin); /* 合并 menu.ts 中列表上下留白和选项左右外边距，四边各留 4px。 */
+    display: flex; /* 将注册选项排列为纵向按钮列表。 */
+    flex-direction: column; /* 按注册数组顺序从上到下显示选项。 */
+    border: var(--workspace-card-border) solid var(--theme-color-menu-border); /* 使用主题菜单边框区分浮层与下方内容。 */
+    border-radius: var(--workspace-card-radius); /* 沿用前置窗口和工作区卡片圆角。 */
+    background: var(--theme-color-menu); /* 使用当前主题的弹出菜单底色。 */
+    box-shadow: 0 4px 16px rgb(0 0 0 / 20%); /* 通过轻量阴影体现菜单纯浮动层级。 */
+}
+
+/* 菜单文字和交互由工作区统一提供，程序只注册 id 与回调。 */
+.workspace-bottom-activity-menu-item {
+    height: 24px; /* 取 VS Code menu.ts 中纵向菜单 .action-menu-item 的单行点击高度。 */
+    padding: 0 2em; /* 沿用 menu.ts 中 .action-label 的两侧留白，文字缩进随字号调整。 */
+    white-space: nowrap; /* 与 menu.ts 的 .monaco-action-bar 一致，防止命令换行挤出固定行高。 */
+    border: 0; /* 去掉原生按钮边框。 */
+    border-radius: 6px; /* 取 VS Code menu.ts 的 cornerRadius.medium，让高亮轮廓小于菜单外框圆角。 */
+    color: var(--theme-color-menu-text); /* 菜单命令在普通和悬停状态使用相同的主题文字色。 */
+    background: transparent; /* 未悬停时融入菜单底色。 */
+    font: inherit; /* 菜单文字沿用工作区统一字号。 */
+    text-align: left; /* 选项文本统一左对齐。 */
+    cursor: pointer; /* 提示选项可以执行操作。 */
+}
+
+.workspace-bottom-activity-menu-item:hover,
+.workspace-bottom-activity-menu-item:focus-visible {
+    background: var(--theme-color-menu-hover); /* 鼠标和键盘选中的命令使用同一菜单高亮色。 */
 }
 
 /* 分栏区域占满活动栏右侧空间，并让拖动条跟随当前主题。 */

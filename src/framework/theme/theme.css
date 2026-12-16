@@ -3,6 +3,10 @@
     color-scheme: light; /* 让浏览器原生控件跟随当前主题 */
     --theme-color-background: #FFFFFF; /* 应用工作区的底色 */
     --theme-color-surface: #FAFAFD; /* 面板和卡片等承载内容的底色 */
+    --theme-color-menu: #FAFAFD; /* 弹出菜单底色，取 menu.background */
+    --theme-color-menu-text: #202020; /* 菜单命令文字，取 menu.foreground */
+    --theme-color-menu-border: #E4E5E6; /* 弹出菜单轮廓，取 menu.border */
+    --theme-color-menu-hover: #0069CC1A; /* 当前菜单项的高亮底色，取 menu.selectionBackground */
     --theme-color-activity-active: #D6D6D6; /* 活动栏中选中按钮的底色 */
     --theme-color-status-hover: #E3E3E5; /* 状态栏按钮悬停底色，取 statusBarItem.hoverBackground */
     --theme-color-tab-strip: #F0F0F3; /* 编辑器顶部标签栏的底色 */
@@ -20,6 +24,10 @@
     color-scheme: dark; /* 让浏览器原生控件跟随当前主题 */
     --theme-color-background: #121314; /* 应用工作区的底色 */
     --theme-color-surface: #191A1B; /* 面板和卡片等承载内容的底色 */
+    --theme-color-menu: #202122; /* 弹出菜单底色，取 menu.background */
+    --theme-color-menu-text: #BFBFBF; /* 菜单命令文字，取 menu.foreground */
+    --theme-color-menu-border: #2A2B2C; /* 弹出菜单轮廓，取 menu.border */
+    --theme-color-menu-hover: #3994BC26; /* 当前菜单项的高亮底色，取 menu.selectionBackground */
     --theme-color-activity-active: #313233; /* 活动栏中选中按钮的底色 */
     --theme-color-status-hover: #323233; /* 状态栏按钮悬停底色，取 statusBarItem.hoverBackground */
     --theme-color-tab-strip: #202122; /* 编辑器顶部标签栏的底色 */

@@ -1,17 +1,22 @@
 // 第二个测试程序验证多个活动入口和多个编辑器标签可以独立使用。
-import { Bug } from "lucide-react";
+import {
+    Bug,
+    Settings,
+} from "lucide-react";
 import { Log } from "../../base/log";
 import {
     registerTranslations,
     useI18n,
 } from "../../framework/i18n";
 import {
-    registerActivity,
+    registerTopActivity,
+    registerBottomActivity,
     registerEditor,
     registerFrontWindow,
     registerStatus,
     useWorkspace,
 } from "../../workspace";
+import type { BottomActivityMenuControls } from "../../workspace";
 import "./test-program-2.css";
 
 // 注册第二个测试程序自身的中英文文本。
@@ -20,8 +25,10 @@ registerTranslations({
         "test-program-2": "测试程序二",
         "test-program-2.openEditor": "打开第二个测试编辑器",
         "test-program-2.openFrontWindow": "打开前置窗口",
+        "test-program-2.openFrontWindowAgain": "再次打开前置窗口",
         "test-program-2.frontWindow": "测试程序二",
         "test-program-2.frontWindowMessage": "这是一个单例前置窗口。",
+        "test-program-2.manage": "测试程序二菜单",
         "test-program-2.message": "第二个测试程序已打开。",
         "test-program-2.status": "两个测试程序已注册",
     },
@@ -29,8 +36,10 @@ registerTranslations({
         "test-program-2": "Test Program Two",
         "test-program-2.openEditor": "Open second test editor",
         "test-program-2.openFrontWindow": "Open front window",
+        "test-program-2.openFrontWindowAgain": "Open front window again",
         "test-program-2.frontWindow": "Test Program Two",
         "test-program-2.frontWindowMessage": "This is a singleton front window.",
+        "test-program-2.manage": "Test Program Two menu",
         "test-program-2.message": "The second test program is open.",
         "test-program-2.status": "Two test programs registered",
     },
@@ -110,8 +119,13 @@ function handleStatusClick(): void {
     Log.info("点击了测试程序二状态");
 }
 
+// 通过菜单回调打开本程序的前置窗口，无需在注册阶段调用 React Hook。
+function openFrontWindowFromMenu(controls: BottomActivityMenuControls): void {
+    controls.openFrontWindow("test-program-2.frontWindow");
+}
+
 // 注册第二个活动入口和对应侧边面板。
-registerActivity({
+registerTopActivity({
     id: "test-program-2",
     icon: (
         <Bug
@@ -126,6 +140,27 @@ registerActivity({
 registerEditor({
     id: "test-program-2",
     view: <TestProgram2Editor />,
+});
+
+// 在活动栏底部注册独立菜单，选项可以直接唤起本程序的前置窗口。
+registerBottomActivity({
+    id: "test-program-2.manage",
+    icon: (
+        <Settings
+            size={20}
+            aria-hidden={true}
+        />
+    ),
+    items: [
+        {
+            id: "test-program-2.openFrontWindow",
+            onClick: openFrontWindowFromMenu,
+        },
+        {
+            id: "test-program-2.openFrontWindowAgain",
+            onClick: openFrontWindowFromMenu,
+        },
+    ],
 });
 
 // 注册前置窗口内容，但保持默认关闭，等待侧边面板主动唤起。

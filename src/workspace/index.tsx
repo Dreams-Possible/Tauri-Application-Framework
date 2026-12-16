@@ -16,7 +16,7 @@ import { TitleBar } from "./TitleBar";
 import "./workspace.css";
 
 // 一个活动栏入口及点击后在侧边区域显示的内容。
-export interface ActivityRegistration {
+export interface TopActivityRegistration {
     id: string;
     icon: ReactNode;
     sidebar: ReactNode;
@@ -26,6 +26,24 @@ export interface ActivityRegistration {
 export interface EditorRegistration {
     id: string;
     view: ReactNode;
+}
+
+// 菜单选项回调可以使用工作区提供的操作，但不依赖 React 组件上下文。
+export interface BottomActivityMenuControls {
+    openFrontWindow: (id: string) => void;
+}
+
+// 一个菜单选项使用 id 查询显示文本，点击后执行程序自己的操作。
+export interface BottomActivityMenuItem {
+    id: string;
+    onClick: (controls: BottomActivityMenuControls) => void;
+}
+
+// 一个底部活动入口只负责打开菜单，不参与顶部入口与侧边栏的联动。
+export interface BottomActivityRegistration {
+    id: string;
+    icon: ReactNode;
+    items: BottomActivityMenuItem[];
 }
 
 // 一个状态条目由程序提供显示内容，并可选择提供点击后的业务操作。
@@ -55,7 +73,10 @@ const minimumSidebarWidth = 170;
 const minimumEditorWidth = 220;
 
 // 按注册顺序保存活动入口，启动后不提供动态增删。
-const activityRegistrations: ActivityRegistration[] = [];
+const topActivityRegistrations: TopActivityRegistration[] = [];
+
+// 按注册顺序保存底部活动入口，启动后不提供动态增删。
+const bottomActivityRegistrations: BottomActivityRegistration[] = [];
 
 // 按注册顺序保存可供打开的编辑器，启动后不提供动态增删。
 const editorRegistrations: EditorRegistration[] = [];
@@ -77,6 +98,7 @@ registerTranslations({
         "workspace.minimize": "最小化",
         "workspace.maximize": "最大化或还原",
         "workspace.closeWindow": "关闭窗口",
+        "workspace.closeBottomActivityMenu": "关闭活动菜单",
     },
     "en-US": {
         "workspace.activityBar": "Activity bar",
@@ -84,6 +106,7 @@ registerTranslations({
         "workspace.minimize": "Minimize",
         "workspace.maximize": "Maximize or restore",
         "workspace.closeWindow": "Close window",
+        "workspace.closeBottomActivityMenu": "Close activity menu",
     },
 });
 
@@ -100,9 +123,15 @@ function ensureUniqueId(
 }
 
 // 注册一个活动入口，点击后在侧边区域显示调用方提供的面板。
-export function registerActivity(registration: ActivityRegistration): void {
-    ensureUniqueId(activityRegistrations, registration.id);
-    activityRegistrations.push(registration);
+export function registerTopActivity(registration: TopActivityRegistration): void {
+    ensureUniqueId(topActivityRegistrations, registration.id);
+    topActivityRegistrations.push(registration);
+}
+
+// 注册一个底部活动入口及其选项，点击入口时由工作区统一显示菜单。
+export function registerBottomActivity(registration: BottomActivityRegistration): void {
+    ensureUniqueId(bottomActivityRegistrations, registration.id);
+    bottomActivityRegistrations.push(registration);
 }
 
 // 注册一个编辑器定义，之后可由其 id 在工作区中打开。
@@ -130,10 +159,16 @@ export function Workspace() {
     const [preferredSidebarWidth] = useState(() => {
         return Math.min(300, window.innerWidth / 4);
     });
-    const [activeActivityId, setActiveActivityId] = useState<string | undefined>(
-        activityRegistrations[0]?.id,
+    const [activeTopActivityId, setActiveTopActivityId] = useState<string | undefined>(
+        topActivityRegistrations[0]?.id,
     );
-    const [sidebarVisible, setSidebarVisible] = useState(activityRegistrations.length > 0);
+    const [sidebarVisible, setSidebarVisible] = useState(topActivityRegistrations.length > 0);
+    const [openBottomActivityMenuId, setOpenBottomActivityMenuId] = useState<string | null>(null);
+
+    // 关闭底部活动菜单，不影响顶部入口和侧边栏的当前状态。
+    function closeBottomActivityMenu(): void {
+        setOpenBottomActivityMenuId(null);
+    }
 
     // 拖动分隔条收起或展开侧边栏时，同步活动按钮和面板接缝。
     function handlePaneVisibility(index: number, visible: boolean): void {
@@ -199,8 +234,11 @@ export function Workspace() {
         setFrontWindowId(null);
     }
 
-    const activeActivity = activityRegistrations.find((registration) => {
-        return registration.id === activeActivityId;
+    const activeTopActivity = topActivityRegistrations.find((registration) => {
+        return registration.id === activeTopActivityId;
+    });
+    const openBottomActivityMenu = bottomActivityRegistrations.find((registration) => {
+        return registration.id === openBottomActivityMenuId;
     });
     const activeEditor = editorRegistrations.find((registration) => {
         return registration.id === activeEditorId;
@@ -213,6 +251,57 @@ export function Workspace() {
         closeEditor: closeEditor,
         openFrontWindow: openFrontWindow,
     };
+
+    // 当前底部入口打开时显示其选项，点击空白区域或选项后关闭菜单。
+    function renderBottomActivityMenu(): ReactNode {
+        if (!openBottomActivityMenu) {
+            return null;
+        }
+
+        const menuControls: BottomActivityMenuControls = {
+            openFrontWindow: openFrontWindow,
+        };
+
+        // 将单个注册选项转换为统一按钮，并把工作区操作交给程序回调。
+        function renderMenuItem(item: BottomActivityMenuItem): ReactNode {
+            // 菜单完成当前操作后即关闭，前置窗口等后续界面由程序自行打开。
+            function handleMenuItemClick(): void {
+                closeBottomActivityMenu();
+                item.onClick(menuControls);
+            }
+
+            return (
+                <button
+                    key={item.id}
+                    type="button"
+                    className="workspace-bottom-activity-menu-item"
+                    role="menuitem"
+                    onClick={handleMenuItemClick}
+                >
+                    {translate(item.id)}
+                </button>
+            );
+        }
+
+        return (
+            <>
+                <button
+                    type="button"
+                    className="workspace-bottom-activity-menu-backdrop"
+                    aria-label={translate("workspace.closeBottomActivityMenu")}
+                    tabIndex={-1}
+                    onClick={closeBottomActivityMenu}
+                />
+                <div
+                    className="workspace-bottom-activity-menu"
+                    role="menu"
+                    aria-label={translate(openBottomActivityMenu.id)}
+                >
+                    {openBottomActivityMenu.items.map(renderMenuItem)}
+                </div>
+            </>
+        );
+    }
 
     // 仅在存在当前 id 时挂载对应内容，否则保持前置窗口完全关闭。
     function renderFrontWindow(): ReactNode {
@@ -257,32 +346,67 @@ export function Workspace() {
                     className="workspace-activity-bar"
                     aria-label={translate("workspace.activityBar")}
                 >
-                    {activityRegistrations.map((registration) => {
-                        const isActive = sidebarVisible && registration.id === activeActivityId;
+                    <div className="workspace-top-activity-list">
+                        {topActivityRegistrations.map((registration) => {
+                            const isActive = sidebarVisible && registration.id === activeTopActivityId;
 
-                        // 再次点击当前入口收起侧边栏，点击其他入口直接切换面板。
-                        function selectActivity(): void {
-                            setActiveActivityId(registration.id);
-                            setSidebarVisible(!isActive);
-                        }
+                            // 再次点击当前入口收起侧边栏，点击其他入口直接切换面板。
+                            function selectTopActivity(): void {
+                                closeBottomActivityMenu();
+                                setActiveTopActivityId(registration.id);
+                                setSidebarVisible(!isActive);
+                            }
 
-                        return (
-                            <button
-                                key={registration.id}
-                                type="button"
-                                className="workspace-activity"
-                                data-active={isActive}
-                                aria-label={translate(registration.id)}
-                                aria-pressed={isActive}
-                                aria-expanded={isActive}
-                                title={translate(registration.id)}
-                                onClick={selectActivity}
-                            >
-                                {registration.icon}
-                            </button>
-                        );
-                    })}
+                            return (
+                                <button
+                                    key={registration.id}
+                                    type="button"
+                                    className="workspace-activity"
+                                    data-active={isActive}
+                                    aria-label={translate(registration.id)}
+                                    aria-pressed={isActive}
+                                    aria-expanded={isActive}
+                                    title={translate(registration.id)}
+                                    onClick={selectTopActivity}
+                                >
+                                    {registration.icon}
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="workspace-bottom-activity-list">
+                        {bottomActivityRegistrations.map((registration) => {
+                            const isOpen = registration.id === openBottomActivityMenuId;
+
+                            // 点击当前底部入口切换菜单开关，点击其他入口则替换菜单内容。
+                            function toggleBottomActivityMenu(): void {
+                                if (isOpen) {
+                                    closeBottomActivityMenu();
+                                    return;
+                                }
+
+                                setOpenBottomActivityMenuId(registration.id);
+                            }
+
+                            return (
+                                <button
+                                    key={registration.id}
+                                    type="button"
+                                    className="workspace-activity"
+                                    data-active={isOpen}
+                                    aria-label={translate(registration.id)}
+                                    aria-haspopup="menu"
+                                    aria-expanded={isOpen}
+                                    title={translate(registration.id)}
+                                    onClick={toggleBottomActivityMenu}
+                                >
+                                    {registration.icon}
+                                </button>
+                            );
+                        })}
+                    </div>
                 </nav>
+                {renderBottomActivityMenu()}
 
                 <Allotment
                     className="workspace-split"
@@ -296,7 +420,7 @@ export function Workspace() {
                         minSize={minimumSidebarWidth}
                     >
                         <aside className="workspace-sidebar">
-                            {activeActivity?.sidebar}
+                            {activeTopActivity?.sidebar}
                         </aside>
                     </Allotment.Pane>
                     <Allotment.Pane minSize={minimumEditorWidth}>
