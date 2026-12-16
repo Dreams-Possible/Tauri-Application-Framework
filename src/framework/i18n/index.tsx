@@ -20,6 +20,7 @@ export async function initializeLanguage(): Promise<Language> {
         const language = await Config.readValue("i18n", "language");
 
         if (isLanguage(language)) {
+            Log.info(`语言初始化完成：${language}`);
             return language;
         }
 

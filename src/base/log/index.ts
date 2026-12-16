@@ -28,8 +28,8 @@ function queueWrite(fileName: string, contents: string): Promise<void> {
     return writeQueue;
 }
 
-// 为本次运行创建日志文件。重复调用时沿用已有文件。
-export async function initialize() {
+// 首次记录日志时由模块内部创建本次运行的文件，调用方不需要管理初始化时机。
+function initialize(): void {
     if (initialized) {
         return;
     }
@@ -40,16 +40,20 @@ export async function initialize() {
     initialized = true;
 
     // 先创建空文件，随后的日志会按顺序写到这个文件。
-    await queueWrite(currentFileName, "");
+    void queueWrite(currentFileName, "");
 }
 
 // 在控制台显示带时间和级别的消息，初始化后同时追加到日志文件。
 export function log(level: LogLevel, message: string) {
+    // 第一次记录时自动准备日志文件，后续记录沿用同一个文件。
+    if (!initialized) {
+        initialize();
+    }
 
     const timestamp = new Date().toISOString();
     const prefix = `[${timestamp}] [${level.toUpperCase()}]`;
     console[level](prefix, message);
-    if (!initialized || currentFileName === null) {
+    if (currentFileName === null) {
         return;
     }
     void queueWrite(currentFileName, `${prefix} ${message}\n`);
@@ -75,9 +79,8 @@ export function error(message: string) {
     log("error", message);
 }
 
-// 供其他模块初始化日志文件并按级别记录消息。
+// 供其他模块按级别记录消息，文件初始化完全由日志模块内部负责。
 export const Log = {
-    initialize,
     debug,
     info,
     warn,

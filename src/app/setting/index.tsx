@@ -7,6 +7,7 @@ import {
 } from "../../workspace";
 import type { BottomActivityMenuControls } from "../../workspace";
 import { DataManagementView } from "./data-management";
+import { LogViewerView } from "./log-viewer";
 import { SettingView } from "./views";
 
 // 注册设置入口、窗口标题和字段名称的中英文文本。
@@ -25,6 +26,17 @@ registerTranslations({
         "setting.data.deleteConfirmation": "确认删除选中的文件或文件夹？文件夹中的内容也会一起删除。",
         "setting.data.loading": "正在读取目录……",
         "setting.data.empty": "当前目录为空",
+        "setting.logs": "日志查看",
+        "setting.logs.file": "日志文件",
+        "setting.logs.refresh": "刷新",
+        "setting.logs.delete": "删除",
+        "setting.logs.deleteConfirmation": "确认删除选中的日志文件？",
+        "setting.logs.loading": "正在读取日志……",
+        "setting.logs.noFiles": "暂无日志文件",
+        "setting.logs.empty": "当前日志文件为空",
+        "setting.logs.level": "等级",
+        "setting.logs.time": "时间",
+        "setting.logs.message": "内容",
     },
     "en-US": {
         "setting": "Settings",
@@ -40,6 +52,17 @@ registerTranslations({
         "setting.data.deleteConfirmation": "Delete the selected file or folder? Folder contents will also be deleted.",
         "setting.data.loading": "Loading directory…",
         "setting.data.empty": "This directory is empty",
+        "setting.logs": "Log viewer",
+        "setting.logs.file": "Log file",
+        "setting.logs.refresh": "Refresh",
+        "setting.logs.delete": "Delete",
+        "setting.logs.deleteConfirmation": "Delete the selected log file?",
+        "setting.logs.loading": "Loading log…",
+        "setting.logs.noFiles": "No log files",
+        "setting.logs.empty": "This log file is empty",
+        "setting.logs.level": "Level",
+        "setting.logs.time": "Time",
+        "setting.logs.message": "Message",
     },
 });
 
@@ -53,7 +76,12 @@ function openDataManagement(controls: BottomActivityMenuControls): void {
     controls.openFrontWindow("setting.data");
 }
 
-// 在底部活动栏注册设置入口，分别提供设置和数据管理操作。
+// 通过底部菜单直接打开预定义日志目录的查看窗口。
+function openLogViewer(controls: BottomActivityMenuControls): void {
+    controls.openFrontWindow("setting.logs");
+}
+
+// 在底部活动栏注册设置入口，分别提供设置、数据管理和日志查看操作。
 registerBottomActivity({
     id: "setting",
     icon: (
@@ -71,6 +99,10 @@ registerBottomActivity({
             id: "setting.data",
             onClick: openDataManagement,
         },
+        {
+            id: "setting.logs",
+            onClick: openLogViewer,
+        },
     ],
 });
 
@@ -84,4 +116,10 @@ registerFrontWindow({
 registerFrontWindow({
     id: "setting.data",
     view: <DataManagementView />,
+});
+
+// 注册日志查看窗口，打开时默认显示按时间排序后的第一份日志。
+registerFrontWindow({
+    id: "setting.logs",
+    view: <LogViewerView />,
 });

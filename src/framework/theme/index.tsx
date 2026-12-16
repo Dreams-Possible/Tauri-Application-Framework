@@ -38,6 +38,7 @@ export async function initializeTheme(): Promise<Theme> {
         const theme = await Config.readValue("theme", "theme");
 
         if (isTheme(theme)) {
+            Log.info(`主题初始化完成：${theme}`);
             return theme;
         }
 

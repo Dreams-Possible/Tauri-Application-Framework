@@ -7,6 +7,7 @@ import {
 import type { ReactNode } from "react";
 import { Allotment } from "allotment";
 import { X } from "lucide-react";
+import { Log } from "../base/log";
 import "allotment/dist/style.css";
 import {
     registerTranslations,
@@ -195,6 +196,7 @@ export function Workspace() {
         }
 
         setActiveEditorId(id);
+        Log.info(`打开编辑器：${id}`);
     }
 
     // 移除指定编辑器标签；关闭当前标签时切换到相邻的已打开标签。
@@ -214,6 +216,7 @@ export function Workspace() {
             const nextActiveId = remainingIds[closingIndex] ?? remainingIds[closingIndex - 1];
             setActiveEditorId(nextActiveId);
         }
+        Log.info(`关闭编辑器：${id}`);
     }
 
     // 让唯一的前置窗口显示指定注册项，已有内容时直接替换。
@@ -227,10 +230,14 @@ export function Workspace() {
         }
 
         setFrontWindowId(id);
+        Log.info(`打开前置窗口：${id}`);
     }
 
     // 清空当前前置窗口 id，使浮层及其内容一起卸载。
     function closeFrontWindow(): void {
+        if (frontWindowId !== null) {
+            Log.info(`关闭前置窗口：${frontWindowId}`);
+        }
         setFrontWindowId(null);
     }
 

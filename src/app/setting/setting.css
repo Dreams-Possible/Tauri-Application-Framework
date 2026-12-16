@@ -146,3 +146,139 @@
     color: var(--theme-color-text-muted); /* 使用次要文字颜色显示目录状态。 */
     text-align: center; /* 将无目录内容时的提示居中。 */
 }
+
+/* 日志查看窗口将文件操作栏与日志表格分开排列。 */
+.log-viewer {
+    box-sizing: border-box; /* 将日志窗口内边距计入内容高度。 */
+    height: 100%; /* 使用前置窗口正文提供的全部空间。 */
+    min-height: 240px; /* 小窗口下仍保留基本的日志阅读空间。 */
+    padding: 16px; /* 分隔日志内容与前置窗口边框。 */
+    display: grid; /* 固定文件操作栏并让日志区域占用剩余高度。 */
+    grid-template-rows: auto minmax(0, 1fr); /* 操作栏按内容高度排列，日志表格独立滚动。 */
+    gap: 12px; /* 分隔文件操作和日志内容。 */
+}
+
+/* 日志文件选择器占用剩余宽度，刷新和删除按钮保持内容宽度。 */
+.log-viewer-toolbar {
+    display: grid; /* 将日志切换和文件操作放在同一行。 */
+    grid-template-columns: minmax(0, 1fr) auto auto; /* 长文件名只在下拉框内部收缩。 */
+    gap: 8px; /* 分隔日志文件选择和操作按钮。 */
+}
+
+/* 日志下拉框与操作按钮沿用设置窗口控件样式。 */
+.log-viewer-toolbar > select,
+.log-viewer-toolbar > button {
+    min-width: 0; /* 允许长日志文件名在可用宽度内收缩。 */
+    padding: 5px 10px; /* 提供清晰的控件点击区域。 */
+    border: 1px solid var(--theme-color-surface-border); /* 使用主题边框标识控件轮廓。 */
+    border-radius: 4px; /* 与设置窗口其他控件圆角保持一致。 */
+    color: var(--theme-color-text); /* 使用主题正文颜色显示控件文字。 */
+    background: var(--theme-color-surface); /* 使用面板底色区分日志表格。 */
+    font: inherit; /* 沿用设置窗口统一字体。 */
+}
+
+/* 日志文件操作按钮提供明确的点击反馈。 */
+.log-viewer-toolbar > button {
+    cursor: pointer; /* 表明按钮可以刷新或删除日志。 */
+}
+
+/* 日志操作不可用时降低视觉强调。 */
+.log-viewer-toolbar > select:disabled,
+.log-viewer-toolbar > button:disabled {
+    opacity: 0.5; /* 明确表示当前操作不可用。 */
+    cursor: default; /* 禁用状态下不显示可点击指针。 */
+}
+
+/* 删除日志按钮使用统一的危险操作悬停色。 */
+.log-viewer-delete:not(:disabled):hover {
+    border-color: var(--theme-color-close-hover); /* 用危险操作颜色提示删除后果。 */
+    color: var(--theme-color-close-foreground); /* 保证悬停时删除文字清晰可读。 */
+    background: var(--theme-color-close-hover); /* 明确突出即将执行删除的按钮。 */
+}
+
+/* 日志表格使用等宽字体并保持表头可见。 */
+.log-viewer-table {
+    min-height: 0; /* 允许表格在网格剩余空间内滚动。 */
+    overflow: auto; /* 长日志内容只在表格区域滚动。 */
+    border: 1px solid var(--theme-color-surface-border); /* 标识日志内容的显示范围。 */
+    border-radius: 4px; /* 与设置窗口其他控件圆角保持一致。 */
+    font-family: monospace; /* 对齐时间、等级和日志正文。 */
+    font-size: 12px; /* 使用紧凑字号提高日志信息密度。 */
+}
+
+/* 表头和日志行使用一致的三列布局。 */
+.log-viewer-header,
+.log-viewer-row {
+    min-width: 620px; /* 窄窗口中保留日志列宽并允许横向滚动。 */
+    display: grid; /* 对齐每条日志的等级、时间和正文。 */
+    grid-template-columns: 64px 210px minmax(300px, 1fr); /* 固定等级和时间宽度，正文使用剩余空间。 */
+    align-items: start; /* 多行日志正文从单元格顶部开始显示。 */
+}
+
+/* 日志表头在纵向滚动时保持可见。 */
+.log-viewer-header {
+    position: sticky; /* 滚动日志正文时固定列名称。 */
+    top: 0; /* 将表头吸附到日志表格顶部。 */
+    z-index: 1; /* 避免日志正文滚动覆盖表头。 */
+    color: var(--theme-color-text-muted); /* 表头弱于实际日志内容。 */
+    background: var(--theme-color-surface); /* 使用不透明底色遮挡下方日志。 */
+    font-family: inherit; /* 表头沿用应用字体而不是日志等宽字体。 */
+}
+
+/* 表头与日志单元格使用相同的间距和分隔线。 */
+.log-viewer-header > span,
+.log-viewer-row > span,
+.log-viewer-row > time {
+    padding: 6px 8px; /* 提供紧凑且可阅读的日志单元格空间。 */
+    border-bottom: 1px solid var(--theme-color-border); /* 分隔相邻的日志记录。 */
+}
+
+/* 日志等级通过明暗变化区分普通信息和需要关注的信息。 */
+.log-viewer-level {
+    font-weight: 600; /* 让日志等级在时间和大段正文中易于辨认。 */
+}
+
+/* 调试信息使用最低亮度，减少对主要日志的干扰。 */
+.log-viewer-row[data-level="debug"] {
+    opacity: 0.5; /* 弱化调试等级的整行内容。 */
+}
+
+/* 普通运行信息保持中等亮度。 */
+.log-viewer-row[data-level="info"] {
+    opacity: 0.8; /* 保留信息可读性并略低于警告和错误。 */
+}
+
+/* 警告日志使用高亮黄色。 */
+.log-viewer-row[data-level="warn"] .log-viewer-level {
+    color: #9A6A00; /* 浅色主题下使用清晰的警告色。 */
+}
+
+/* 错误日志使用高亮红色。 */
+.log-viewer-row[data-level="error"] .log-viewer-level {
+    color: var(--theme-color-close-hover); /* 复用主题危险操作色标识错误。 */
+}
+
+/* 无法解析的原始日志使用次要文字颜色。 */
+.log-viewer-row[data-level="raw"] {
+    color: var(--theme-color-text-muted); /* 区分普通文本和标准等级日志。 */
+}
+
+/* 日志时间和正文保持原始空白并允许长内容换行。 */
+.log-viewer-time,
+.log-viewer-message {
+    white-space: pre-wrap; /* 保留日志正文中的空格和缩进。 */
+    overflow-wrap: anywhere; /* 避免长文本撑宽日志表格。 */
+}
+
+/* 深色主题提高警告等级文字亮度。 */
+:root[data-theme="dark"] .log-viewer-row[data-level="warn"] .log-viewer-level {
+    color: #E3B341; /* 使用适合深色背景的警告色。 */
+}
+
+/* 加载、空文件和错误提示在日志区域统一显示。 */
+.log-viewer-status {
+    margin: 0; /* 移除段落默认外边距。 */
+    padding: 20px; /* 让状态提示与窗口边缘保持距离。 */
+    color: var(--theme-color-text-muted); /* 使用次要文字颜色显示日志状态。 */
+    text-align: center; /* 将无日志内容时的提示居中。 */
+}
