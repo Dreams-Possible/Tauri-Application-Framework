@@ -27,9 +27,11 @@ export interface EditorRegistration {
     view: ReactNode;
 }
 
-// 一个在状态栏按翻译键显示的静态文本条目。
+// 一个状态条目由程序提供显示内容，并可选择提供点击后的业务操作。
 export interface StatusRegistration {
     id: string;
+    view: ReactNode;
+    onClick?: () => void;
 }
 
 // 已注册编辑器视图可以使用的打开和关闭操作。
@@ -98,7 +100,7 @@ export function registerEditor(registration: EditorRegistration): void {
     editorRegistrations.push(registration);
 }
 
-// 注册一个状态文本，工作区使用其 id 获取当前语言的显示内容。
+// 注册一个状态条目，工作区提供统一外壳，程序提供显示内容和可选操作。
 export function registerStatus(registration: StatusRegistration): void {
     ensureUniqueId(statusRegistrations, registration.id);
     statusRegistrations.push(registration);
@@ -274,10 +276,27 @@ export function Workspace() {
 
                 <footer className="workspace-status-bar">
                     {statusRegistrations.map((registration) => {
+                        // 没有点击操作时保持普通文本外观，避免产生可点击的错觉。
+                        if (!registration.onClick) {
+                            return (
+                                <span
+                                    key={registration.id}
+                                    className="workspace-status-item"
+                                >
+                                    {registration.view}
+                                </span>
+                            );
+                        }
+
                         return (
-                            <span key={registration.id}>
-                                {translate(registration.id)}
-                            </span>
+                            <button
+                                key={registration.id}
+                                type="button"
+                                className="workspace-status-item"
+                                onClick={registration.onClick}
+                            >
+                                {registration.view}
+                            </button>
                         );
                     })}
                 </footer>

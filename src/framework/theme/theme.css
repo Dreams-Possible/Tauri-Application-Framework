@@ -4,6 +4,7 @@
     --theme-color-background: #FFFFFF; /* 应用工作区的底色 */
     --theme-color-surface: #FAFAFD; /* 面板和卡片等承载内容的底色 */
     --theme-color-activity-active: #D6D6D6; /* 活动栏中选中按钮的底色 */
+    --theme-color-status-hover: #E3E3E5; /* 状态栏按钮悬停底色，取 statusBarItem.hoverBackground */
     --theme-color-tab-strip: #F0F0F3; /* 编辑器顶部标签栏的底色 */
     --theme-color-text: #202020; /* 正文和主要标题的文字颜色 */
     --theme-color-text-muted: #606060; /* 辅助说明等次要文字的颜色 */
@@ -20,6 +21,7 @@
     --theme-color-background: #121314; /* 应用工作区的底色 */
     --theme-color-surface: #191A1B; /* 面板和卡片等承载内容的底色 */
     --theme-color-activity-active: #313233; /* 活动栏中选中按钮的底色 */
+    --theme-color-status-hover: #323233; /* 状态栏按钮悬停底色，取 statusBarItem.hoverBackground */
     --theme-color-tab-strip: #202122; /* 编辑器顶部标签栏的底色 */
     --theme-color-text: #BBBEBF; /* 正文和主要标题的文字颜色 */
     --theme-color-text-muted: #8C8C8C; /* 辅助说明等次要文字的颜色 */

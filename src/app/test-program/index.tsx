@@ -1,5 +1,6 @@
 // 测试程序验证活动入口、编辑器、状态文本以及全局语言和主题的组合效果。
 import { FlaskConical } from "lucide-react";
+import { Log } from "../../base/log";
 import {
     registerTranslations,
     useI18n,
@@ -111,6 +112,18 @@ function TestProgramEditor() {
     );
 }
 
+// 状态内容由测试程序自己查询翻译，保持与工作区条目契约一致。
+function TestProgramStatus() {
+    const { translate } = useI18n();
+
+    return <>{translate("test-program.status")}</>;
+}
+
+// 点击测试程序状态时记录一条日志，验证状态栏回调已执行。
+function handleStatusClick(): void {
+    Log.info("点击了测试程序状态");
+}
+
 // 将测试入口及其侧边面板注册到工作区。
 registerActivity({
     id: "test-program",
@@ -132,4 +145,6 @@ registerEditor({
 // 在状态栏显示测试程序的就绪状态。
 registerStatus({
     id: "test-program.status",
+    view: <TestProgramStatus />,
+    onClick: handleStatusClick,
 });

@@ -1,5 +1,6 @@
 // 第二个测试程序验证多个活动入口和多个编辑器标签可以独立使用。
 import { Bug } from "lucide-react";
+import { Log } from "../../base/log";
 import {
     registerTranslations,
     useI18n,
@@ -64,6 +65,18 @@ function TestProgram2Editor() {
     );
 }
 
+// 第二个程序自行提供状态内容，工作区只负责统一显示。
+function TestProgram2Status() {
+    const { translate } = useI18n();
+
+    return <>{translate("test-program-2.status")}</>;
+}
+
+// 点击第二个程序的状态时记录独立日志，验证对应回调已执行。
+function handleStatusClick(): void {
+    Log.info("点击了测试程序二状态");
+}
+
 // 注册第二个活动入口和对应侧边面板。
 registerActivity({
     id: "test-program-2",
@@ -85,4 +98,6 @@ registerEditor({
 // 在状态栏标记两个测试程序都已完成注册。
 registerStatus({
     id: "test-program-2.status",
+    view: <TestProgram2Status />,
+    onClick: handleStatusClick,
 });
