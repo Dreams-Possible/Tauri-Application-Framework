@@ -6,6 +6,7 @@ import {
 } from "react";
 import type { ReactNode } from "react";
 import { Allotment } from "allotment";
+import { X } from "lucide-react";
 import "allotment/dist/style.css";
 import {
     registerTranslations,
@@ -34,10 +35,17 @@ export interface StatusRegistration {
     onClick?: () => void;
 }
 
-// 已注册编辑器视图可以使用的打开和关闭操作。
+// 工作区用 id 翻译窗口标题，程序只提供窗口正文。
+export interface FrontWindowRegistration {
+    id: string;
+    view: ReactNode;
+}
+
+// 已注册视图可以开关编辑器、打开前置窗口。
 interface WorkspaceContextValue {
     openEditor: (id: string) => void;
     closeEditor: (id: string) => void;
+    openFrontWindow: (id: string) => void;
 }
 
 // 侧边栏最小宽度来自 VS Code sidebar/sidebarPart.ts 中的 minimumWidth。
@@ -54,6 +62,9 @@ const editorRegistrations: EditorRegistration[] = [];
 
 // 按注册顺序保存状态文本，启动后不提供动态增删。
 const statusRegistrations: StatusRegistration[] = [];
+
+// 按 id 保存前置窗口内容，注册本身不会改变窗口的关闭状态。
+const frontWindowRegistrations: FrontWindowRegistration[] = [];
 
 // 让已注册的编辑器视图操作包含自己的工作区。
 const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined);
@@ -106,6 +117,12 @@ export function registerStatus(registration: StatusRegistration): void {
     statusRegistrations.push(registration);
 }
 
+// 注册一个前置窗口的内容，之后只能通过其 id 主动唤起。
+export function registerFrontWindow(registration: FrontWindowRegistration): void {
+    ensureUniqueId(frontWindowRegistrations, registration.id);
+    frontWindowRegistrations.push(registration);
+}
+
 // 组合已注册的工作区条目，并维护活动入口和编辑器标签的当前状态。
 export function Workspace() {
     const { translate } = useI18n();
@@ -126,6 +143,7 @@ export function Workspace() {
     }
     const [openEditorIds, setOpenEditorIds] = useState<string[]>([]);
     const [activeEditorId, setActiveEditorId] = useState<string | undefined>(undefined);
+    const [frontWindowId, setFrontWindowId] = useState<string | null>(null);
 
     // 将已注册但尚未打开的编辑器加入标签区，并把焦点切换到该编辑器。
     function openEditor(id: string): void {
@@ -163,16 +181,73 @@ export function Workspace() {
         }
     }
 
+    // 让唯一的前置窗口显示指定注册项，已有内容时直接替换。
+    function openFrontWindow(id: string): void {
+        const exists = frontWindowRegistrations.some((registration) => {
+            return registration.id === id;
+        });
+
+        if (!exists) {
+            throw new Error(`未注册的前置窗口：${id}`);
+        }
+
+        setFrontWindowId(id);
+    }
+
+    // 清空当前前置窗口 id，使浮层及其内容一起卸载。
+    function closeFrontWindow(): void {
+        setFrontWindowId(null);
+    }
+
     const activeActivity = activityRegistrations.find((registration) => {
         return registration.id === activeActivityId;
     });
     const activeEditor = editorRegistrations.find((registration) => {
         return registration.id === activeEditorId;
     });
+    const activeFrontWindow = frontWindowRegistrations.find((registration) => {
+        return registration.id === frontWindowId;
+    });
     const controls: WorkspaceContextValue = {
         openEditor: openEditor,
         closeEditor: closeEditor,
+        openFrontWindow: openFrontWindow,
     };
+
+    // 仅在存在当前 id 时挂载对应内容，否则保持前置窗口完全关闭。
+    function renderFrontWindow(): ReactNode {
+        if (!activeFrontWindow) {
+            return null;
+        }
+
+        return (
+            <div className="workspace-front-window-backdrop">
+                <section
+                    className="workspace-front-window"
+                    role="dialog"
+                    aria-modal={true}
+                    aria-labelledby="workspace-front-window-title"
+                >
+                    <header className="workspace-front-window-header">
+                        <strong id="workspace-front-window-title">
+                            {translate(activeFrontWindow.id)}
+                        </strong>
+                        <button
+                            type="button"
+                            aria-label={translate("workspace.closeWindow")}
+                            title={translate("workspace.closeWindow")}
+                            onClick={closeFrontWindow}
+                        >
+                            <X size={16} aria-hidden={true} />
+                        </button>
+                    </header>
+                    <div className="workspace-front-window-content">
+                        {activeFrontWindow.view}
+                    </div>
+                </section>
+            </div>
+        );
+    }
 
     return (
         <WorkspaceContext.Provider value={controls}>
@@ -300,6 +375,7 @@ export function Workspace() {
                         );
                     })}
                 </footer>
+                {renderFrontWindow()}
             </div>
         </WorkspaceContext.Provider>
     );

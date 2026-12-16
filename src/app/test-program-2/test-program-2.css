@@ -1,5 +1,8 @@
 /* 第二个测试面板独立维护自己的内容布局。 */
 .test-program-2-sidebar {
+    display: flex; /* 将编辑器和前置窗口入口组织为操作列表 */
+    flex-direction: column; /* 按纵向排列操作按钮 */
+    gap: 8px; /* 分隔相邻操作按钮 */
     padding: 12px; /* 为面板标题和操作按钮保留边距 */
 }
 
@@ -21,4 +24,9 @@
 /* 第二个测试编辑器保留独立的阅读边距。 */
 .test-program-2-editor {
     padding: 16px; /* 避免测试文字贴近编辑器边界 */
+}
+
+/* 测试前置窗口只定义自己的内容间距，浮层外壳由工作区统一提供。 */
+.test-program-2-front-window {
+    padding: 20px; /* 沿用测试程序的正文留白，让说明文字与窗口边缘保持距离。 */
 }

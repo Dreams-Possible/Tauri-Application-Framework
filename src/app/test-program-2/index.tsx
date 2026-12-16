@@ -8,6 +8,7 @@ import {
 import {
     registerActivity,
     registerEditor,
+    registerFrontWindow,
     registerStatus,
     useWorkspace,
 } from "../../workspace";
@@ -18,25 +19,39 @@ registerTranslations({
     "zh-CN": {
         "test-program-2": "测试程序二",
         "test-program-2.openEditor": "打开第二个测试编辑器",
+        "test-program-2.openFrontWindow": "打开前置窗口",
+        "test-program-2.frontWindow": "测试程序二",
+        "test-program-2.frontWindowMessage": "这是一个单例前置窗口。",
         "test-program-2.message": "第二个测试程序已打开。",
         "test-program-2.status": "两个测试程序已注册",
     },
     "en-US": {
         "test-program-2": "Test Program Two",
         "test-program-2.openEditor": "Open second test editor",
+        "test-program-2.openFrontWindow": "Open front window",
+        "test-program-2.frontWindow": "Test Program Two",
+        "test-program-2.frontWindowMessage": "This is a singleton front window.",
         "test-program-2.message": "The second test program is open.",
         "test-program-2.status": "Two test programs registered",
     },
 });
 
-// 第二个侧边面板只负责打开自己的编辑器。
+// 第二个侧边面板提供编辑器和前置窗口的打开入口。
 function TestProgram2Sidebar() {
     const { translate } = useI18n();
-    const { openEditor } = useWorkspace();
+    const {
+        openEditor,
+        openFrontWindow,
+    } = useWorkspace();
 
     // 打开第二个测试编辑器，不影响第一个程序的已打开标签。
     function openTestEditor(): void {
         openEditor("test-program-2");
+    }
+
+    // 主动唤起本程序注册的前置窗口。
+    function openTestFrontWindow(): void {
+        openFrontWindow("test-program-2.frontWindow");
     }
 
     return (
@@ -48,6 +63,13 @@ function TestProgram2Sidebar() {
                 onClick={openTestEditor}
             >
                 {translate("test-program-2.openEditor")}
+            </button>
+            <button
+                type="button"
+                className="test-program-2-button"
+                onClick={openTestFrontWindow}
+            >
+                {translate("test-program-2.openFrontWindow")}
             </button>
         </section>
     );
@@ -61,6 +83,17 @@ function TestProgram2Editor() {
         <section className="test-program-2-editor">
             <h1>{translate("test-program-2")}</h1>
             <p>{translate("test-program-2.message")}</p>
+        </section>
+    );
+}
+
+// 测试程序只提供说明文字，标题和关闭按钮由工作区显示。
+function TestProgram2FrontWindow() {
+    const { translate } = useI18n();
+
+    return (
+        <section className="test-program-2-front-window">
+            {translate("test-program-2.frontWindowMessage")}
         </section>
     );
 }
@@ -93,6 +126,12 @@ registerActivity({
 registerEditor({
     id: "test-program-2",
     view: <TestProgram2Editor />,
+});
+
+// 注册前置窗口内容，但保持默认关闭，等待侧边面板主动唤起。
+registerFrontWindow({
+    id: "test-program-2.frontWindow",
+    view: <TestProgram2FrontWindow />,
 });
 
 // 在状态栏标记两个测试程序都已完成注册。
