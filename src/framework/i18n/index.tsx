@@ -19,7 +19,7 @@ export async function initializeLanguage(): Promise<Language> {
         await Config.initialize("i18n", defaultConfig);
         const language = await Config.readValue("i18n", "language");
 
-        if (language === "zh-CN" || language === "en-US") {
+        if (isLanguage(language)) {
             return language;
         }
 
@@ -36,6 +36,17 @@ const translationTables: Record<Language, Record<string, string>> = {
     "en-US": {},
 };
 
+// 检查配置或界面输入是否对应当前已注册的语言。
+export function isLanguage(value: unknown): value is Language {
+    return typeof value === "string"
+        && Object.prototype.hasOwnProperty.call(translationTables, value);
+}
+
+// 从当前翻译表生成可选语言，调用方不需要维护自己的选项副本。
+export function getLanguages(): Language[] {
+    return Object.keys(translationTables).filter(isLanguage);
+}
+
 // 调用方一次注册时需要同时提供的中英文文本。
 export interface TranslationResource {
     "zh-CN": Record<string, string>;
@@ -45,7 +56,7 @@ export interface TranslationResource {
 // Provider 向界面公开的语言状态和文本查询操作。
 interface I18nContextValue {
     language: Language;
-    setLanguage: (language: Language) => void;
+    setLanguage: (language: Language) => Promise<void>;
     translate: (key: string) => string;
 }
 
@@ -61,7 +72,7 @@ const I18nContext = createContext<I18nContextValue | undefined>(undefined);
 
 // 将一组中英文本加入全局翻译表；任何重复键都会使整组注册失败。
 export function registerTranslations(resources: TranslationResource): void {
-    const languages: Language[] = ["zh-CN", "en-US"];
+    const languages = getLanguages();
 
     // 完整检查后再写入，避免中途发现重复键而只注册了一部分文本。
     for (const language of languages) {

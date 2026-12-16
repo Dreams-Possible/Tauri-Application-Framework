@@ -3,7 +3,7 @@ import { I18nProvider, initializeLanguage } from "./framework/i18n";
 import { ThemeProvider, initializeTheme } from "./framework/theme";
 import { Workspace } from "./workspace";
 import "./app/test-program";
-import "./app/test-program-2";
+import "./app/setting";
 import "./App.css";
 
 // 首次渲染前恢复用户设置，避免先显示默认语言和主题。

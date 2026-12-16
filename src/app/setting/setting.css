@@ -1,0 +1,21 @@
+/* 设置窗口使用两列布局排列字段名称和对应选项。 */
+.setting-view {
+    max-width: 480px; /* 避免下拉框在宽大的前置窗口中过度拉伸。 */
+    padding: 20px; /* 为设置内容保留统一的阅读边距。 */
+    display: grid; /* 将语言和主题组织为对齐的字段行。 */
+    grid-template-columns: 80px minmax(0, 1fr); /* 标签固定宽度，下拉框使用剩余空间。 */
+    align-items: center; /* 让标签与下拉框垂直居中。 */
+    gap: 16px 12px; /* 分隔两个设置行及标签与控件。 */
+}
+
+/* 下拉框沿用当前主题，不单独维护设置界面配色。 */
+.setting-view > select {
+    box-sizing: border-box; /* 将边框计入下拉框宽度。 */
+    width: 100%; /* 填满标签右侧的可用空间。 */
+    padding: 6px 8px; /* 提供清晰的选项点击区域。 */
+    border: 1px solid var(--theme-color-surface-border); /* 使用主题边框标识控件轮廓。 */
+    border-radius: 4px; /* 与工作区小尺寸控件圆角保持一致。 */
+    color: var(--theme-color-text); /* 使用主题正文颜色显示选项。 */
+    background: var(--theme-color-background); /* 使用主题工作区底色。 */
+    font: inherit; /* 沿用工作区统一字体和字号。 */
+}

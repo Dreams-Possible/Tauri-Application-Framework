@@ -14,13 +14,30 @@ import "./theme.css";
 // 界面当前可以选择的内置主题。
 export type Theme = "light" | "dark";
 
+// 集中声明当前可用的主题，新增主题时只需要扩展框架清单和对应样式。
+const themeOptions: Record<Theme, true> = {
+    light: true,
+    dark: true,
+};
+
+// 检查配置或界面输入是否属于框架当前支持的主题。
+export function isTheme(value: unknown): value is Theme {
+    return typeof value === "string"
+        && Object.prototype.hasOwnProperty.call(themeOptions, value);
+}
+
+// 从框架主题清单生成选项，设置界面不需要硬编码主题名称。
+export function getThemes(): Theme[] {
+    return Object.keys(themeOptions).filter(isTheme);
+}
+
 // 启动时恢复用户选择的主题，配置不可用时仍可用默认主题进入工作区。
 export async function initializeTheme(): Promise<Theme> {
     try {
         await Config.initialize("theme", defaultConfig);
         const theme = await Config.readValue("theme", "theme");
 
-        if (theme === "light" || theme === "dark") {
+        if (isTheme(theme)) {
             return theme;
         }
 
@@ -34,7 +51,7 @@ export async function initializeTheme(): Promise<Theme> {
 // Provider 向界面公开的主题状态和切换操作。
 interface ThemeContextValue {
     theme: Theme;
-    setTheme: (theme: Theme) => void;
+    setTheme: (theme: Theme) => Promise<void>;
 }
 
 // Provider 接收初始主题，并允许上层监听用户切换。
