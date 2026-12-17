@@ -20,7 +20,7 @@
     font-size: 13px; /* VS Code browser/media/part.css 的工作区字号。 */
 }
 
-/* 标题栏左侧用于拖动窗口，右侧集中放置三个窗口控制按钮。 */
+/* 左侧放置应用图标和菜单，中间留给窗口拖动，右侧放置窗口控制按钮。 */
 .workspace-title-bar {
     margin-inline: calc(-1 * var(--workspace-margin)); /* 抵消工作区两侧留白，让拖动区和关闭按钮贴到窗口边缘。 */
     display: flex; /* 将窗口拖动区域和控制按钮横向排列 */
@@ -28,7 +28,51 @@
     user-select: none; /* 拖动窗口时避免意外选择界面文本 */
 }
 
-/* 空白拖动区占满窗口控制按钮左侧的全部空间。 */
+/* 对齐 VS Code titlebarpart.css 中的 window-appicon。 */
+.workspace-app-icon {
+    flex: 0 0 35px; /* 固定图标槽宽度，替换图标时不移动菜单。 */
+    display: grid; /* 让图标在固定槽内居中。 */
+    place-items: center; /* 对齐 window-appicon 的背景中心。 */
+}
+
+.workspace-app-icon > :first-child {
+    width: 16px; /* 取 window-appicon 的 background-size。 */
+    height: 16px; /* 保持应用图标的方形显示区域。 */
+}
+
+.workspace-menubar {
+    display: flex; /* 按注册顺序横排标题。 */
+}
+
+.workspace-title-menu {
+    position: relative; /* 下拉列表以各自的标题为定位基准。 */
+    display: flex; /* 让菜单标题在标题栏内垂直居中。 */
+    align-items: center; /* 上下保留相同空间。 */
+}
+
+.workspace-title-menu > button {
+    border: 0; /* 去掉系统按钮外框，悬停时才突出显示。 */
+    padding: 0 8px; /* VS Code menubar.css 中 menubar-menu-title 的水平留白。 */
+    border-radius: 5px; /* 沿用 menubar-menu-title 的高亮圆角。 */
+    line-height: 24px; /* 与 menu.ts 中单条命令的点击高度一致。 */
+    background: transparent; /* 默认与窗口底色融为一体。 */
+    color: var(--theme-color-text-muted); /* 沿用非活动窗口按钮文字色。 */
+    white-space: nowrap; /* 标题和助记字母保持在一行。 */
+}
+
+.workspace-title-menu > button:hover,
+.workspace-title-menu > button[aria-expanded="true"] {
+    color: var(--theme-color-text); /* 提升当前标题的文字对比度。 */
+    background: var(--theme-color-status-hover); /* 和工作区边缘的状态按钮使用相同悬停色。 */
+}
+
+.workspace-title-options {
+    top: 100%; /* 在标题栏下方展开，不挤压工作区。 */
+    left: 0; /* 与对应标题的左边缘对齐。 */
+    z-index: 101; /* 保持在前置窗口遮罩的 100 层上方。 */
+}
+
+/* 空白拖动区占满菜单与窗口控制按钮之间的剩余空间。 */
 .workspace-title-drag {
     flex: 1; /* 让可拖动区域占满标题栏剩余宽度 */
 }
@@ -135,10 +179,15 @@
 
 /* 底部活动菜单显示在活动栏右侧，并保持在工作区状态栏上方。 */
 .workspace-bottom-activity-menu {
-    position: absolute; /* 菜单相对工作区定位，避免被活动栏滚动区域裁剪。 */
     left: calc(var(--workspace-activity-size) + var(--workspace-activity-lane) + var(--workspace-margin)); /* 菜单左边缘紧跟活动栏外侧。 */
     bottom: calc(28px + var(--workspace-margin)); /* 菜单下边缘与底部活动栏区域对齐。 */
     z-index: 81; /* 菜单显示在透明关闭层上方。 */
+}
+
+/* 两处弹出菜单共用命令列表的尺寸与配色。 */
+.workspace-title-options,
+.workspace-bottom-activity-menu {
+    position: absolute; /* 相对各自的定位容器展开，不参与常规布局。 */
     box-sizing: border-box; /* 将边框计入菜单宽度。 */
     min-width: 160px; /* 取 VS Code base/browser/ui/menu/menu.ts 的 .monaco-menu 最小宽度，长命令可撑宽菜单。 */
     padding: var(--workspace-margin); /* 合并 menu.ts 中列表上下留白和选项左右外边距，四边各留 4px。 */
@@ -150,8 +199,8 @@
     box-shadow: 0 4px 16px rgb(0 0 0 / 20%); /* 通过轻量阴影体现菜单纯浮动层级。 */
 }
 
-/* 菜单文字和交互由工作区统一提供，程序只注册 id 与回调。 */
-.workspace-bottom-activity-menu-item {
+/* 菜单文字和交互由工作区统一提供。 */
+.workspace-menu-item {
     height: 24px; /* 取 VS Code menu.ts 中纵向菜单 .action-menu-item 的单行点击高度。 */
     padding: 0 2em; /* 沿用 menu.ts 中 .action-label 的两侧留白，文字缩进随字号调整。 */
     white-space: nowrap; /* 与 menu.ts 的 .monaco-action-bar 一致，防止命令换行挤出固定行高。 */
@@ -164,8 +213,8 @@
     cursor: pointer; /* 提示选项可以执行操作。 */
 }
 
-.workspace-bottom-activity-menu-item:hover,
-.workspace-bottom-activity-menu-item:focus-visible {
+.workspace-menu-item:hover,
+.workspace-menu-item:focus-visible {
     background: var(--theme-color-menu-hover); /* 鼠标和键盘选中的命令使用同一菜单高亮色。 */
 }
 

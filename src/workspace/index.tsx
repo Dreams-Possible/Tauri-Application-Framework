@@ -16,6 +16,14 @@ import {
 import { TitleBar } from "./TitleBar";
 import "./workspace.css";
 
+export { SpaceFile } from "./spaceFile";
+export type { FileCodec } from "./spaceFile";
+export {
+    registerAppIcon,
+    registerMenu,
+} from "./TitleBar";
+export type { MenuRegistration } from "./TitleBar";
+
 // 一个活动栏入口及点击后在侧边区域显示的内容。
 export interface TopActivityRegistration {
     id: string;
@@ -94,6 +102,10 @@ const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefi
 // 注册工作区自身需要的无障碍名称，业务条目仍统一使用各自的 id 查询文本。
 registerTranslations({
     "zh-CN": {
+        "workspace.file": "文件(F)",
+        "workspace.file.open": "打开",
+        "workspace.file.save": "保存",
+        "workspace.file.close": "关闭",
         "workspace.activityBar": "活动栏",
         "workspace.closeEditor": "关闭编辑器",
         "workspace.minimize": "最小化",
@@ -102,6 +114,10 @@ registerTranslations({
         "workspace.closeBottomActivityMenu": "关闭活动菜单",
     },
     "en-US": {
+        "workspace.file": "File",
+        "workspace.file.open": "Open",
+        "workspace.file.save": "Save",
+        "workspace.file.close": "Close",
         "workspace.activityBar": "Activity bar",
         "workspace.closeEditor": "Close editor",
         "workspace.minimize": "Minimize",
@@ -281,7 +297,7 @@ export function Workspace() {
                 <button
                     key={item.id}
                     type="button"
-                    className="workspace-bottom-activity-menu-item"
+                    className="workspace-menu-item"
                     role="menuitem"
                     onClick={handleMenuItemClick}
                 >
