@@ -7,21 +7,30 @@ import {
 import type { ReactNode } from "react";
 import { Allotment } from "allotment";
 import { X } from "lucide-react";
-import { Log } from "../base/log";
 import "allotment/dist/style.css";
+
+import { Log } from "../base/log";
+import { useI18n } from "../framework/i18n";
+import { useShortcut } from "../framework/shortcut";
+
 import {
-    registerTranslations,
-    useI18n,
-} from "../framework/i18n";
-import { TitleBar } from "./TitleBar";
+    closeFile,
+    openFile,
+    saveFile,
+} from "./fileActions";
+import "./messages";
+import type { Translate } from "./messages";
+import {
+    registerMenu,
+    TitleBar,
+} from "./TitleBar";
+import { useWindowCloseGuard } from "./windowActions";
 import "./workspace.css";
 
 export { SpaceFile } from "./spaceFile";
 export type { FileCodec } from "./spaceFile";
-export {
-    registerAppIcon,
-    registerMenu,
-} from "./TitleBar";
+export { registerAppIcon } from "./TitleBar";
+export { registerMenu };
 export type { MenuRegistration } from "./TitleBar";
 
 // 一个活动栏入口及点击后在侧边区域显示的内容。
@@ -99,32 +108,36 @@ const frontWindowRegistrations: FrontWindowRegistration[] = [];
 // 让已注册的编辑器视图操作包含自己的工作区。
 const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefined);
 
-// 注册工作区自身需要的无障碍名称，业务条目仍统一使用各自的 id 查询文本。
-registerTranslations({
-    "zh-CN": {
-        "workspace.file": "文件(F)",
-        "workspace.file.open": "打开",
-        "workspace.file.save": "保存",
-        "workspace.file.close": "关闭",
-        "workspace.activityBar": "活动栏",
-        "workspace.closeEditor": "关闭编辑器",
-        "workspace.minimize": "最小化",
-        "workspace.maximize": "最大化或还原",
-        "workspace.closeWindow": "关闭窗口",
-        "workspace.closeBottomActivityMenu": "关闭活动菜单",
-    },
-    "en-US": {
-        "workspace.file": "File",
-        "workspace.file.open": "Open",
-        "workspace.file.save": "Save",
-        "workspace.file.close": "Close",
-        "workspace.activityBar": "Activity bar",
-        "workspace.closeEditor": "Close editor",
-        "workspace.minimize": "Minimize",
-        "workspace.maximize": "Maximize or restore",
-        "workspace.closeWindow": "Close window",
-        "workspace.closeBottomActivityMenu": "Close activity menu",
-    },
+// 菜单右侧提示与键盘绑定共用同一份定义。
+const fileShortcuts = {
+    open: "Ctrl+O",
+    save: "Ctrl+S",
+};
+
+// 从菜单关闭文件时无需继续退出窗口。
+async function handleCloseFile(translate: Translate) {
+    await closeFile(translate);
+}
+
+// 工作区先注册文件菜单，随后由各应用通过同一入口追加菜单。
+registerMenu({
+    title: "workspace.file",
+    items: [
+        {
+            content: "workspace.file.open",
+            auxiliaryText: fileShortcuts.open,
+            onClick: openFile,
+        },
+        {
+            content: "workspace.file.save",
+            auxiliaryText: fileShortcuts.save,
+            onClick: saveFile,
+        },
+        {
+            content: "workspace.file.close",
+            onClick: handleCloseFile,
+        },
+    ],
 });
 
 // 在写入前拒绝同类条目中的重复 id，避免界面入口指向不唯一。
@@ -172,6 +185,27 @@ export function registerFrontWindow(registration: FrontWindowRegistration): void
 // 组合已注册的工作区条目，并维护活动入口和编辑器标签的当前状态。
 export function Workspace() {
     const { translate } = useI18n();
+    useWindowCloseGuard();
+
+    // 打开快捷键直接触发工作区的文件选择。
+    function handleOpenShortcut() {
+        void openFile(translate);
+    }
+
+    // 保存快捷键与文件菜单共用保存入口。
+    function handleSaveShortcut() {
+        void saveFile(translate);
+    }
+
+    useShortcut(
+        fileShortcuts.open,
+        handleOpenShortcut,
+    );
+    useShortcut(
+        fileShortcuts.save,
+        handleSaveShortcut,
+    );
+
     // 参考 VS Code layout.ts，首次布局取窗口宽度的四分之一，上限为 300px。
     const [preferredSidebarWidth] = useState(() => {
         return Math.min(300, window.innerWidth / 4);

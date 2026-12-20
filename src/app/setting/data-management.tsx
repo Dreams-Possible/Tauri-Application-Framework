@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { CONFIG_DIRECTORY } from "../../base/config";
 import { LOG_DIRECTORY } from "../../base/log";
+import { Dialog } from "../../framework/dialog";
 import { useI18n } from "../../framework/i18n";
 import { data } from "../../platform";
 import type { DataEntry } from "../../platform/data";
@@ -76,16 +77,16 @@ export function DataManagementView() {
         }
 
         const selectedName = selectedEntry[0];
-        const confirmed = window.confirm(
-            `${selectedName}\n${translate("setting.data.deleteConfirmation")}`,
-        );
-        if (!confirmed) {
-            return;
-        }
-
         setDeleting(true);
         setErrorMessage("");
         try {
+            // 等待用户明确确认，取消或弹窗调用失败时都保留原文件。
+            const confirmed = await Dialog.confirm(
+                `${selectedName}\n${translate("setting.data.deleteConfirmation")}`,
+            );
+            if (!confirmed) {
+                return;
+            }
             await data.remove([...currentPath, selectedName]);
             setSelectedEntry(null);
             await loadEntries(currentPath);

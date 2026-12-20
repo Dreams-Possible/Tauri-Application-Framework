@@ -10,15 +10,25 @@ import {
     Square,
     X,
 } from "lucide-react";
+
 import { Log } from "../base/log";
+import { Dialog } from "../framework/dialog";
 import { useI18n } from "../framework/i18n";
-import { Work } from "../framework/work";
-import { appWindow } from "../platform";
+
+import type { Translate } from "./messages";
+import {
+    closeWindow,
+    minimizeWindow,
+    toggleMaximizeWindow,
+} from "./windowActions";
 
 // 菜单项按注册顺序显示，点击后执行对应操作。
 interface MenuItem {
     content: string;
-    onClick: () => void | Promise<void>;
+    // 辅助文字仅用于展示，可以是快捷键或其他翻译键。
+    auxiliaryText?: string;
+    // 注册发生在启动时，点击时再传入当前语言的翻译函数。
+    onClick: (translate: Translate) => void | Promise<void>;
 }
 
 // 标题和选项内容使用翻译键，未注册翻译时显示原文。
@@ -35,7 +45,7 @@ export function registerAppIcon(icon: ReactNode): void {
     appIcon = icon;
 }
 
-// 同一标题只能注册一次，避免两个菜单入口使用相同的标识。
+// 应用菜单按注册顺序追加，同一标题只能注册一次。
 export function registerMenu(menu: MenuRegistration): void {
     for (const existing of menus) {
         if (existing.title === menu.title) {
@@ -45,45 +55,26 @@ export function registerMenu(menu: MenuRegistration): void {
     menus.push(menu);
 }
 
-// 文件菜单固定排在首位，直接操作当前工作区文件。
-registerMenu({
-    title: "workspace.file",
-    items: [
-        {
-            content: "workspace.file.open",
-            onClick: Work.open,
-        },
-        {
-            content: "workspace.file.save",
-            onClick: Work.save,
-        },
-        {
-            content: "workspace.file.close",
-            onClick: Work.close,
-        },
-    ],
-});
-
-// 同时只展开一个菜单，展开后可移动鼠标切换标题。
+// 按注册顺序渲染菜单，负责展开、收起和执行选中的命令。
 function MenuBar() {
     const { translate } = useI18n();
     const [
-        active,
-        setActive,
-    ] = useState<MenuRegistration | null>(null);
+        activeMenu,
+        setActiveMenu,
+    ] = useState<string | null>(null);
 
     // 焦点离开整个菜单栏时收起选项，允许在标题和命令间移动焦点。
     function handleBlur(event: FocusEvent<HTMLElement>) {
         if (!event.currentTarget.contains(event.relatedTarget)) {
-            setActive(null);
+            setActiveMenu(null);
         }
     }
 
     // 取消选择时把焦点交回当前标题。
     function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
-        if (event.key === "Escape" && active) {
+        if (event.key === "Escape" && activeMenu !== null) {
             event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
-            setActive(null);
+            setActiveMenu(null);
         }
     }
 
@@ -92,15 +83,36 @@ function MenuBar() {
         item: MenuItem,
         index: number,
     ) {
-        // 操作失败时保留错误记录，并让用户看到失败原因。
+        // 各菜单自行处理业务错误，此处只接收未处理的命令异常。
         async function handleClick() {
-            setActive(null);
+            setActiveMenu(null);
             try {
-                await item.onClick();
+                await item.onClick(translate);
             } catch (error) {
-                Log.error(String(error));
-                window.alert(String(error));
+                const action = translate(item.content);
+                const title = translate("workspace.menu.failed").replace(
+                    "{action}",
+                    // 菜单文字中可能包含替换字符串的特殊字符。
+                    function insertAction() {
+                        return action;
+                    },
+                );
+                Log.error(`${title}：${String(error)}`);
+                try {
+                    await Dialog.error(`${title}\n${String(error)}`);
+                } catch (dialogError) {
+                    Log.error(String(dialogError));
+                }
             }
+        }
+
+        let auxiliaryText: ReactNode = null;
+        if (item.auxiliaryText) {
+            auxiliaryText = (
+                <span className="workspace-menu-auxiliary">
+                    {translate(item.auxiliaryText)}
+                </span>
+            );
         }
 
         return (
@@ -110,28 +122,29 @@ function MenuBar() {
                 className="workspace-menu-item"
                 onClick={handleClick}
             >
-                {translate(item.content)}
+                <span>{translate(item.content)}</span>
+                {auxiliaryText}
             </button>
         );
     }
 
     // 标题下方只显示当前展开的命令列表。
     function renderMenu(menu: MenuRegistration) {
-        const expanded = active === menu;
+        const expanded = activeMenu === menu.title;
 
         // 再次点击同一标题时收起菜单。
         function handleClick() {
             if (expanded) {
-                setActive(null);
+                setActiveMenu(null);
                 return;
             }
-            setActive(menu);
+            setActiveMenu(menu.title);
         }
 
         // 已打开菜单时，移到相邻标题即可查看其命令。
         function handleMouseEnter() {
-            if (active) {
-                setActive(menu);
+            if (activeMenu !== null) {
+                setActiveMenu(menu.title);
             }
         }
 
@@ -172,38 +185,23 @@ function MenuBar() {
     );
 }
 
-// 最小化失败时记录平台错误，同时保留当前界面。
-function handleMinimizeError(error: unknown): void {
-    Log.error(`最小化窗口失败：${String(error)}`);
-}
-
-// 最大化或还原失败时记录平台错误，同时保留当前界面。
-function handleMaximizeError(error: unknown): void {
-    Log.error(`最大化或还原窗口失败：${String(error)}`);
-}
-
-// 关闭窗口失败时记录平台错误，避免用户操作没有反馈。
-function handleCloseError(error: unknown): void {
-    Log.error(`关闭窗口失败：${String(error)}`);
-}
-
-// 显示自绘标题栏，并通过平台层操作当前桌面窗口。
+// 组合应用图标、已注册的菜单和当前窗口的控制按钮。
 export function TitleBar() {
     const { translate } = useI18n();
 
-    // 将当前桌面窗口最小化。
-    function minimizeWindow(): void {
-        appWindow.minimize().catch(handleMinimizeError);
+    // 最小化当前窗口。
+    function handleMinimize() {
+        void minimizeWindow(translate);
     }
 
-    // 在窗口最大化和还原状态之间切换。
-    function toggleMaximizeWindow(): void {
-        appWindow.toggleMaximize().catch(handleMaximizeError);
+    // 在最大化和还原之间切换。
+    function handleToggleMaximize() {
+        void toggleMaximizeWindow(translate);
     }
 
-    // 请求关闭当前桌面窗口。
-    function closeWindow(): void {
-        appWindow.close().catch(handleCloseError);
+    // 请求关闭窗口，退出前的文件处理由工作区负责。
+    function handleClose() {
+        void closeWindow(translate);
     }
 
     return (
@@ -225,7 +223,7 @@ export function TitleBar() {
                     className="workspace-window-control"
                     aria-label={translate("workspace.minimize")}
                     title={translate("workspace.minimize")}
-                    onClick={minimizeWindow}
+                    onClick={handleMinimize}
                 >
                     <Minus
                         size={16}
@@ -238,7 +236,7 @@ export function TitleBar() {
                     className="workspace-window-control"
                     aria-label={translate("workspace.maximize")}
                     title={translate("workspace.maximize")}
-                    onClick={toggleMaximizeWindow}
+                    onClick={handleToggleMaximize}
                 >
                     <Square
                         size={16}
@@ -251,7 +249,7 @@ export function TitleBar() {
                     className="workspace-window-control workspace-window-close"
                     aria-label={translate("workspace.closeWindow")}
                     title={translate("workspace.closeWindow")}
-                    onClick={closeWindow}
+                    onClick={handleClose}
                 >
                     <X
                         size={16}

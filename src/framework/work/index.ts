@@ -15,27 +15,55 @@ export interface WorkRegistration<T> {
     close: (id: number) => Promise<void>;
 }
 
-// 定义工作区提供的打开、保存和关闭文件操作。
+// 工作区提供交互方式，文档管理只根据用户选择决定是否继续。
+export type ResolveChanges = (name: string) => Promise<"save" | "discard" | "cancel">;
+
+// 便于界面按原因提供翻译，不依赖错误消息的具体措辞。
+export class WorkError extends Error {
+    readonly code: "busy" | "noFile" | "unregistered";
+
+    // 记录文件操作被拒绝的原因。
+    constructor(code: WorkError["code"]) {
+        super(code);
+        this.code = code;
+    }
+}
+
+// 切换或关闭文档时，保留失败的具体步骤，避免把写入错误误报为打开或关闭失败。
+export class WorkStepError extends Error {
+    readonly step: "save" | "close";
+
+    // 将内部步骤和底层错误一起交给调用方处理。
+    constructor(
+        step: WorkStepError["step"],
+        reason: unknown,
+    ) {
+        super(String(reason));
+        this.step = step;
+    }
+}
+
+// 取消打开或取消关闭时返回 false，供退出流程判断是否可以继续。
 interface FileActions {
-    open: () => Promise<void>;
-    save: () => Promise<void>;
-    close: () => Promise<void>;
+    open: (resolve: ResolveChanges) => Promise<boolean>;
+    save: () => Promise<boolean>;
+    close: (resolve: ResolveChanges) => Promise<boolean>;
 }
 
 let actions: FileActions | undefined;
 let busy = false;
 
-// 文件操作完成前禁止交叠执行，避免同时打开两份文件或保存到已关闭的文件。
-async function run(action: keyof FileActions): Promise<void> {
+// 从询问保存意愿到完成文件切换期间，禁止交叠操作或修改正在处理的内容。
+async function run(operation: (files: FileActions) => Promise<boolean>): Promise<boolean> {
     if (!actions) {
-        throw new Error("尚未注册工作区数据");
+        throw new WorkError("unregistered");
     }
     if (busy) {
-        throw new Error("正在处理工作区文件");
+        throw new WorkError("busy");
     }
     busy = true;
     try {
-        await actions[action]();
+        return await operation(actions);
     } finally {
         busy = false;
     }
@@ -84,10 +112,10 @@ function register<T>(registration: WorkRegistration<T>) {
     // 根据当前内容生成新内容，内容引用改变时将文档标记为未保存。
     function update(change: (data: T) => T) {
         if (!current) {
-            throw new Error("工作区未打开文件");
+            throw new WorkError("noFile");
         }
         if (busy) {
-            throw new Error("正在处理工作区文件");
+            throw new WorkError("busy");
         }
         const data = change(current.data);
         if (data !== current.data) {
@@ -99,25 +127,10 @@ function register<T>(registration: WorkRegistration<T>) {
         }
     }
 
-    // 一个窗口只打开一份工作区文件，先关闭当前文件才能再次打开。
-    async function open() {
-        if (current) {
-            throw new Error("请先关闭当前工作区文件");
-        }
-        const next = await registration.open();
-        if (!next) {
-            return;
-        }
-        publish({
-            ...next,
-            modified: false,
-        });
-    }
-
-    // 写入成功后才清除未保存标记。
+    // 写入成功后才清除未保存标记，写入失败时原文档仍可继续编辑。
     async function save() {
         if (!current) {
-            throw new Error("工作区未打开文件");
+            throw new WorkError("noFile");
         }
         const name = await registration.save(current);
         publish({
@@ -125,18 +138,68 @@ function register<T>(registration: WorkRegistration<T>) {
             name,
             modified: false,
         });
+        return true;
     }
 
-    // 有未保存的修改时拒绝关闭，文件关闭成功后清空当前文档。
-    async function close() {
-        if (!current) {
-            return;
+    // 仅在文件有修改时询问用户，只有明确选择不保存才允许放弃修改。
+    async function canLeave(resolve: ResolveChanges) {
+        if (!current?.modified) {
+            return true;
         }
-        if (current.modified) {
-            throw new Error("请先保存当前工作区文件");
+        const choice = await resolve(current.name);
+        if (choice === "save") {
+            // 沿用本次操作的锁，避免重新进入公共保存入口。
+            try {
+                return await save();
+            } catch (error) {
+                throw new WorkStepError(
+                    "save",
+                    error,
+                );
+            }
+        }
+        return choice === "discard";
+    }
+
+    // 新文件读入成功后再释放旧文件，取消选择或解码失败时仍能继续编辑原文件。
+    async function open(resolve: ResolveChanges) {
+        if (!await canLeave(resolve)) {
+            return false;
+        }
+        const next = await registration.open();
+        if (!next) {
+            return false;
+        }
+        if (current) {
+            try {
+                await registration.close(current.id);
+            } catch (error) {
+                // 旧文件仍是当前文档，回收未接管的新文件编号。
+                await registration.close(next.id);
+                throw new WorkStepError(
+                    "close",
+                    error,
+                );
+            }
+        }
+        publish({
+            ...next,
+            modified: false,
+        });
+        return true;
+    }
+
+    // 文件菜单与窗口退出共用此入口，确认后仍须等待后端关闭成功。
+    async function close(resolve: ResolveChanges) {
+        if (!current) {
+            return true;
+        }
+        if (!await canLeave(resolve)) {
+            return false;
         }
         await registration.close(current.id);
         publish(null);
+        return true;
     }
 
     actions = {
@@ -154,13 +217,22 @@ function register<T>(registration: WorkRegistration<T>) {
 // 提供工作区数据注册和文件操作的统一入口。
 export const Work = {
     register,
-    open() {
-        return run("open");
+    // 切换到用户选择的文档。
+    open(resolve: ResolveChanges) {
+        return run(function openFile(files) {
+            return files.open(resolve);
+        });
     },
+    // 将当前文档写入磁盘。
     save() {
-        return run("save");
+        return run(function saveFile(files) {
+            return files.save();
+        });
     },
-    close() {
-        return run("close");
+    // 关闭文档，取消时向调用方返回 false。
+    close(resolve: ResolveChanges) {
+        return run(function closeFile(files) {
+            return files.close(resolve);
+        });
     },
 };

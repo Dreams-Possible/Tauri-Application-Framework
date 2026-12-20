@@ -7,6 +7,7 @@ import type {
     ChangeEvent,
     ReactNode,
 } from "react";
+import { Dialog } from "../../framework/dialog";
 import { useI18n } from "../../framework/i18n";
 import { data } from "../../platform";
 import type { DataEntry } from "../../platform/data";
@@ -138,16 +139,16 @@ export function LogViewerView() {
             return;
         }
 
-        const confirmed = window.confirm(
-            `${selectedFileName}\n${translate("setting.logs.deleteConfirmation")}`,
-        );
-        if (!confirmed) {
-            return;
-        }
-
         setDeleting(true);
         setErrorMessage("");
         try {
+            // 等待用户明确确认，取消或弹窗调用失败时都保留原文件。
+            const confirmed = await Dialog.confirm(
+                `${selectedFileName}\n${translate("setting.logs.deleteConfirmation")}`,
+            );
+            if (!confirmed) {
+                return;
+            }
             await data.remove([LOG_DIRECTORY, selectedFileName]);
             const remainingNames = fileNames.filter((fileName) => {
                 return fileName !== selectedFileName;

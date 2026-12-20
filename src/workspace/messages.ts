@@ -1,0 +1,58 @@
+// 工作区的菜单、窗口控件和操作提示统一在启动时注册。
+import { registerTranslations } from "../framework/i18n";
+
+// 菜单和文件操作使用触发时的界面语言。
+export type Translate = (key: string) => string;
+
+registerTranslations({
+    "zh-CN": {
+        "workspace.file": "文件(F)",
+        "workspace.file.open": "打开",
+        "workspace.file.save": "保存",
+        "workspace.file.close": "关闭",
+        "workspace.file.prompt": "是否保存对“{name}”的修改？",
+        "workspace.file.discard": "不保存",
+        "workspace.file.cancel": "取消",
+        "workspace.file.noFile": "当前没有打开的文件。",
+        "workspace.file.unregistered": "工作区尚未注册文件读写方式。",
+        "workspace.file.openFailed": "打开文件失败",
+        "workspace.file.saveFailed": "保存文件失败",
+        "workspace.file.closeFailed": "关闭文件失败",
+        "workspace.menu.failed": "菜单操作失败（{action}）",
+        "workspace.activityBar": "活动栏",
+        "workspace.closeEditor": "关闭编辑器",
+        "workspace.minimize": "最小化",
+        "workspace.maximize": "最大化或还原",
+        "workspace.closeWindow": "关闭窗口",
+        "workspace.closeBottomActivityMenu": "关闭活动菜单",
+        "workspace.window.minimizeFailed": "最小化窗口失败",
+        "workspace.window.maximizeFailed": "最大化或还原窗口失败",
+        "workspace.window.closeFailed": "关闭窗口失败",
+        "workspace.window.listenFailed": "无法监听窗口关闭请求",
+    },
+    "en-US": {
+        "workspace.file": "File",
+        "workspace.file.open": "Open",
+        "workspace.file.save": "Save",
+        "workspace.file.close": "Close",
+        "workspace.file.prompt": "Save changes to “{name}”?",
+        "workspace.file.discard": "Don't Save",
+        "workspace.file.cancel": "Cancel",
+        "workspace.file.noFile": "No file is open.",
+        "workspace.file.unregistered": "File handling is not configured.",
+        "workspace.file.openFailed": "Failed to open the file",
+        "workspace.file.saveFailed": "Failed to save the file",
+        "workspace.file.closeFailed": "Failed to close the file",
+        "workspace.menu.failed": "Menu action failed ({action})",
+        "workspace.activityBar": "Activity bar",
+        "workspace.closeEditor": "Close editor",
+        "workspace.minimize": "Minimize",
+        "workspace.maximize": "Maximize or restore",
+        "workspace.closeWindow": "Close window",
+        "workspace.closeBottomActivityMenu": "Close activity menu",
+        "workspace.window.minimizeFailed": "Failed to minimize the window",
+        "workspace.window.maximizeFailed": "Failed to maximize or restore the window",
+        "workspace.window.closeFailed": "Failed to close the window",
+        "workspace.window.listenFailed": "Could not listen for window close requests",
+    },
+});
