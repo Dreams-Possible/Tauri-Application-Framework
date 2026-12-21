@@ -1,16 +1,23 @@
 // 日志查看窗口直接读取预定义日志目录，支持切换不同日志并删除选中的文件。
 import {
     useEffect,
+    useRef,
     useState,
 } from "react";
 import type {
     ChangeEvent,
     ReactNode,
 } from "react";
+import {
+    Log,
+    LOG_DIRECTORY,
+} from "../../base/log";
 import { Dialog } from "../../framework/dialog";
 import { useI18n } from "../../framework/i18n";
 import { data } from "../../platform";
 import type { DataEntry } from "../../platform/data";
+
+const log = Log.forModule("logViewer");
 
 // 一条日志在表格中显示的时间、等级和正文。
 interface LogLine {
@@ -18,9 +25,6 @@ interface LogLine {
     level: string;
     message: string;
 }
-
-// 日志查看器固定浏览应用数据目录中的这个文件夹，不依赖日志写入模块。
-const LOG_DIRECTORY = "logs";
 
 // 日志文件每行以时间、等级开头，不符合格式的内容仍按普通文本显示。
 const logLinePattern = /^\[(.*?)] \[(DEBUG|INFO|WARN|ERROR)] ?(.*)$/;
@@ -69,6 +73,7 @@ export function LogViewerView() {
     const [loading, setLoading] = useState(true);
     const [deleting, setDeleting] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+    const initialized = useRef(false);
 
     // 读取一个日志文件并切换显示内容，历史文件与本次日志共用同一读取方式。
     async function readLog(fileName: string): Promise<void> {
@@ -80,6 +85,10 @@ export function LogViewerView() {
             const text = await data.read([LOG_DIRECTORY, fileName]);
             setContents(text);
         } catch (error) {
+            log.error(
+                "读取日志文件失败",
+                error,
+            );
             setErrorMessage(getErrorMessage(error));
         } finally {
             setLoading(false);
@@ -95,6 +104,11 @@ export function LogViewerView() {
             // 日志名以 ISO 时间开头，倒序后第一份通常离当前时间最近。
             const names = entries.filter(isLogFile).map(getEntryName).sort().reverse();
             setFileNames(names);
+            // 仅读取首批列表后记录一次，避免刷新或切换文件时不断追加查看日志。
+            if (!initialized.current) {
+                initialized.current = true;
+                log.info("日志列表初始化完成");
+            }
 
             let nextFileName = "";
             if (names.includes(selectedFileName)) {
@@ -111,6 +125,10 @@ export function LogViewerView() {
             }
             await readLog(nextFileName);
         } catch (error) {
+            log.error(
+                "读取日志目录失败",
+                error,
+            );
             setErrorMessage(getErrorMessage(error));
             setLoading(false);
         }
@@ -139,6 +157,11 @@ export function LogViewerView() {
             return;
         }
 
+        const segments = [
+            LOG_DIRECTORY,
+            selectedFileName,
+        ];
+        let operation = "显示日志删除确认框";
         setDeleting(true);
         setErrorMessage("");
         try {
@@ -149,18 +172,20 @@ export function LogViewerView() {
             if (!confirmed) {
                 return;
             }
-            await data.remove([LOG_DIRECTORY, selectedFileName]);
-            const remainingNames = fileNames.filter((fileName) => {
-                return fileName !== selectedFileName;
-            });
-            setFileNames(remainingNames);
-            if (remainingNames.length === 0) {
-                setSelectedFileName("");
-                setContents("");
-            } else {
-                await readLog(remainingNames[0]);
-            }
+            // 删除当前会话日志时先切换写入目标，防止成功记录重新创建原文件。
+            operation = "准备删除日志文件";
+            await Log.prepareRemoval(segments);
+            operation = "删除日志文件";
+            await data.remove(segments);
+            log.info("删除日志文件成功");
+            // 写入成功记录后重新扫描，新会话文件也应出现在列表中。
+            await Log.flush();
+            await loadFiles();
         } catch (error) {
+            log.error(
+                `${operation}失败`,
+                error,
+            );
             setErrorMessage(getErrorMessage(error));
         } finally {
             setDeleting(false);

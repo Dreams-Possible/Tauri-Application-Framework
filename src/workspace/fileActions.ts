@@ -10,6 +10,8 @@ import {
 
 import type { Translate } from "./messages";
 
+const log = Log.forModule("fileActions");
+
 // 打开其他文件和关闭当前文件共用相同的保存选择。
 function resolveChanges(translate: Translate): ResolveChanges {
     // 在确认时使用当前文件名，关闭弹窗等同于取消。
@@ -47,9 +49,19 @@ async function reportFileError(
 ): Promise<void> {
     try {
         if (error instanceof WorkError) {
-            if (error.code !== "busy") {
-                await Dialog.warning(translate(`workspace.file.${error.code}`));
+            if (error.code === "busy") {
+                log.warn("已有文件操作正在进行，已忽略重复请求");
+                return;
             }
+            if (error.code === "noFile") {
+                log.warn("当前没有可保存的文件");
+            } else {
+                log.error(
+                    "工作区未注册文件读写方式",
+                    error,
+                );
+            }
+            await Dialog.warning(translate(`workspace.file.${error.code}`));
             return;
         }
         // 保存和关闭也可能是切换文件的中间步骤，优先报告实际失败的步骤。
@@ -60,17 +72,24 @@ async function reportFileError(
             reason = error.message;
         }
         const title = translate(`workspace.file.${step}Failed`);
-        Log.error(`${title}：${reason}`);
+        log.error(
+            title,
+            error,
+        );
         await Dialog.error(`${title}\n${reason}`);
     } catch (dialogError) {
         // 弹窗本身不可用时避免递归弹窗。
-        Log.error(String(dialogError));
+        log.error(
+            "显示文件操作提示失败",
+            dialogError,
+        );
     }
 }
 
 // 选择新文件前先处理原文件的修改。
 export async function openFile(translate: Translate) {
     try {
+        log.info("请求打开文件");
         await Work.open(resolveChanges(translate));
     } catch (error) {
         await reportFileError(
@@ -84,6 +103,7 @@ export async function openFile(translate: Translate) {
 // 快捷键与菜单保存共用同一个入口。
 export async function saveFile(translate: Translate) {
     try {
+        log.info("请求保存文件");
         await Work.save();
     } catch (error) {
         await reportFileError(
@@ -97,6 +117,7 @@ export async function saveFile(translate: Translate) {
 // 仅当文件已关闭或当前没有文件时才允许工作区退出。
 export async function closeFile(translate: Translate): Promise<boolean> {
     try {
+        log.info("请求关闭文件");
         return await Work.close(resolveChanges(translate));
     } catch (error) {
         await reportFileError(

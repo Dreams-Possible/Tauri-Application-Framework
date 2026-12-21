@@ -11,6 +11,8 @@ import { Log } from "../../base/log";
 import defaultConfig from "./config.json";
 import "./theme.css";
 
+const log = Log.forModule("theme");
+
 // 界面当前可以选择的内置主题。
 export type Theme = "light" | "dark";
 
@@ -33,20 +35,39 @@ export function getThemes(): Theme[] {
 
 // 启动时恢复用户选择的主题，配置不可用时仍可用默认主题进入工作区。
 export async function initializeTheme(): Promise<Theme> {
+    let theme: Theme = "light";
     try {
-        await Config.initialize("theme", defaultConfig);
-        const theme = await Config.readValue("theme", "theme");
-
-        if (isTheme(theme)) {
-            Log.info(`主题初始化完成：${theme}`);
-            return theme;
+        const result = await Config.initialize(
+            "theme",
+            defaultConfig,
+        );
+        if (result.status === "created") {
+            log.info("首次创建主题配置");
+        } else if (result.status === "restored") {
+            log.warn(
+                `主题配置无效，已备份为 ${result.backupName} 并恢复默认设置`,
+                result.reason,
+            );
         }
 
-        throw new Error(`不支持的主题配置：${String(theme)}`);
+        const configured = await Config.readValue(
+            "theme",
+            "theme",
+        );
+        if (isTheme(configured)) {
+            theme = configured;
+        } else {
+            log.warn(`不支持的主题设置，已回退到 ${theme}`);
+        }
     } catch (error) {
-        Log.error(`恢复主题配置失败：${String(error)}`);
-        return "light";
+        log.error(
+            `恢复主题配置失败，使用默认值 ${theme}`,
+            error,
+        );
     }
+
+    log.info(`主题初始化完成：${theme}`);
+    return theme;
 }
 
 // Provider 向界面公开的主题状态和切换操作。
@@ -77,6 +98,7 @@ export function ThemeProvider(props: ThemeProviderProps) {
     // 切换界面主题并通知上层，再保存用户选择。
     async function updateTheme(nextTheme: Theme): Promise<void> {
         setTheme(nextTheme);
+        log.info(`切换主题：${theme} → ${nextTheme}`);
 
         if (props.onThemeChange) {
             props.onThemeChange(nextTheme);
@@ -84,9 +106,17 @@ export function ThemeProvider(props: ThemeProviderProps) {
 
         // 保存用户选择的主题，写入失败时保留当前界面主题并记录错误。
         try {
-            await Config.writeValue("theme", "theme", nextTheme);
+            await Config.writeValue(
+                "theme",
+                "theme",
+                nextTheme,
+            );
+            log.info(`主题配置保存成功：${nextTheme}`);
         } catch (error) {
-            Log.error(`保存主题配置失败：${String(error)}`);
+            log.error(
+                "保存主题配置失败",
+                error,
+            );
         }
     }
 
@@ -107,7 +137,9 @@ export function useTheme(): ThemeContextValue {
     const context = useContext(ThemeContext);
 
     if (!context) {
-        throw new Error("useTheme 必须在 ThemeProvider 内使用");
+        const message = "useTheme 必须在 ThemeProvider 内使用";
+        log.error(message);
+        throw new Error(message);
     }
 
     return context;

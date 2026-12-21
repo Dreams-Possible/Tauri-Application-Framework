@@ -6,6 +6,10 @@ import {
     useRef,
 } from "react";
 
+import { Log } from "../../base/log";
+
+const log = Log.forModule("shortcut");
+
 // 每次按键时，由注册方根据当前事件和业务状态决定是否接管。
 interface Binding {
     callback: () => void;
@@ -36,14 +40,38 @@ function handleKeyDown(event: KeyboardEvent): void {
     if (!binding) {
         return;
     }
-    if (binding.enabled && !binding.enabled(event)) {
-        return;
+    try {
+        if (binding.enabled && !binding.enabled(event)) {
+            return;
+        }
+    } catch (error) {
+        log.error(
+            `检查快捷键生效条件失败：${key}`,
+            error,
+        );
+        throw error;
     }
 
-    // 长按时继续拦截默认操作，只在首次按下时执行业务回调。
+    // 长按时仍需拦截默认操作，只在首次触发时记录并执行业务回调。
     event.preventDefault();
-    if (!event.repeat) {
-        binding.callback();
+    if (event.repeat) {
+        return;
+    }
+    log.info(`触发快捷键：${key}`);
+
+    // 同步异常和异步拒绝都保留原始错误，交给上层继续处理。
+    function reportFailure(error: unknown): never {
+        log.error(
+            `执行快捷键失败：${key}`,
+            error,
+        );
+        throw error;
+    }
+
+    try {
+        void Promise.resolve(binding.callback()).catch(reportFailure);
+    } catch (error) {
+        reportFailure(error);
     }
 }
 
@@ -54,7 +82,9 @@ export function useShortcut(
     enabled?: (event: KeyboardEvent) => boolean,
 ): void {
     if (!/^ctrl\+(shift\+)?[a-z]$/i.test(shortcut)) {
-        throw new Error(`无效快捷键：${shortcut}，仅支持 Ctrl+字母 或 Ctrl+Shift+字母`);
+        const message = `无效快捷键：${shortcut}，仅支持 Ctrl+字母 或 Ctrl+Shift+字母`;
+        log.error(message);
+        throw new Error(message);
     }
     const key = shortcut.toLowerCase();
     const binding = useRef<Binding>({
@@ -76,7 +106,9 @@ export function useShortcut(
     // 即使当前不可用，组合键仍属于注册它的组件。
     useEffect(function registerShortcut() {
         if (bindings.has(key)) {
-            throw new Error(`快捷键重复：${shortcut}`);
+            const message = `快捷键重复：${shortcut}`;
+            log.error(message);
+            throw new Error(message);
         }
         bindings.set(
             key,
@@ -87,16 +119,20 @@ export function useShortcut(
                 "keydown",
                 handleKeyDown,
             );
+            log.info("已启动键盘监听");
         }
+        log.info(`注册快捷键：${key}`);
 
         // 最后一个快捷键释放后注销共享监听。
         return function unregisterShortcut() {
             bindings.delete(key);
+            log.info(`注销快捷键：${key}`);
             if (bindings.size === 0) {
                 window.removeEventListener(
                     "keydown",
                     handleKeyDown,
                 );
+                log.info("已释放键盘监听");
             }
         };
     }, [key]);

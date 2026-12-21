@@ -13,12 +13,18 @@ import { appWindow } from "../platform";
 import { closeFile } from "./fileActions";
 import type { Translate } from "./messages";
 
+const log = Log.forModule("window");
+
 // 最小化失败时保留当前窗口，只记录失败原因。
 export async function minimizeWindow(translate: Translate) {
     try {
         await appWindow.minimize();
+        log.info("已最小化窗口");
     } catch (error) {
-        Log.error(`${translate("workspace.window.minimizeFailed")}：${String(error)}`);
+        log.error(
+            translate("workspace.window.minimizeFailed"),
+            error,
+        );
     }
 }
 
@@ -26,8 +32,12 @@ export async function minimizeWindow(translate: Translate) {
 export async function toggleMaximizeWindow(translate: Translate) {
     try {
         await appWindow.toggleMaximize();
+        log.info("已切换窗口最大化状态");
     } catch (error) {
-        Log.error(`${translate("workspace.window.maximizeFailed")}：${String(error)}`);
+        log.error(
+            translate("workspace.window.maximizeFailed"),
+            error,
+        );
     }
 }
 
@@ -36,11 +46,17 @@ async function reportWindowError(
     title: string,
     error: unknown,
 ) {
-    Log.error(`${title}：${String(error)}`);
+    log.error(
+        title,
+        error,
+    );
     try {
         await Dialog.error(`${title}\n${String(error)}`);
     } catch (dialogError) {
-        Log.error(String(dialogError));
+        log.error(
+            `显示窗口错误提示失败：${title}`,
+            dialogError,
+        );
     }
 }
 
@@ -67,10 +83,17 @@ export function useWindowCloseGuard(): void {
             return;
         }
         exiting.current = true;
+        log.info("收到窗口关闭请求，检查当前文档");
         try {
-            if (await closeFile(translate)) {
-                await appWindow.destroy();
+            if (!await closeFile(translate)) {
+                // 取消、忙碌和失败均需保留窗口，具体原因由文件操作方记录。
+                log.info("退出检查未放行，保留窗口");
+                return;
             }
+            // 窗口销毁后前端无法继续写入，先等待所有待写日志处理完毕。
+            log.info("退出检查通过，准备销毁窗口");
+            await Log.flush();
+            await appWindow.destroy();
         } catch (error) {
             await reportWindowError(
                 translate("workspace.window.closeFailed"),
@@ -96,12 +119,32 @@ export function useWindowCloseGuard(): void {
             }
         }
 
+        // 注销回调可能异步失败，工作区已卸载时仍保留诊断记录。
+        async function releaseListener() {
+            if (!unlisten) {
+                return;
+            }
+            try {
+                await unlisten();
+            } catch (error) {
+                log.error(
+                    "注销窗口关闭监听失败",
+                    error,
+                );
+            }
+        }
+
         // 注册结果只交给仍然挂载的工作区。
         async function subscribe() {
             try {
                 unlisten = await appWindow.onCloseRequested(requestClose);
                 if (!active) {
-                    unlisten?.();
+                    void releaseListener();
+                    return;
+                }
+                // 浏览器预览不提供桌面窗口监听，不能将其记为注册成功。
+                if (unlisten) {
+                    log.info("已注册窗口关闭监听");
                 }
             } catch (error) {
                 if (active) {
@@ -118,7 +161,7 @@ export function useWindowCloseGuard(): void {
         // 工作区卸载时注销窗口监听。
         return function stopListening() {
             active = false;
-            unlisten?.();
+            void releaseListener();
         };
     }, []);
 }

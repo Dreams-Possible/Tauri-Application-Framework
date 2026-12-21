@@ -10,25 +10,46 @@ import { Config } from "../../base/config";
 import { Log } from "../../base/log";
 import defaultConfig from "./config.json";
 
+const log = Log.forModule("i18n");
+
 // 界面当前支持切换的语言。
 export type Language = "zh-CN" | "en-US";
 
 // 启动时恢复用户选择的语言，配置不可用时仍可用默认语言进入工作区。
 export async function initializeLanguage(): Promise<Language> {
+    let language: Language = "zh-CN";
     try {
-        await Config.initialize("i18n", defaultConfig);
-        const language = await Config.readValue("i18n", "language");
-
-        if (isLanguage(language)) {
-            Log.info(`语言初始化完成：${language}`);
-            return language;
+        const result = await Config.initialize(
+            "i18n",
+            defaultConfig,
+        );
+        if (result.status === "created") {
+            log.info("首次创建语言配置");
+        } else if (result.status === "restored") {
+            log.warn(
+                `语言配置无效，已备份为 ${result.backupName} 并恢复默认设置`,
+                result.reason,
+            );
         }
 
-        throw new Error(`不支持的语言配置：${String(language)}`);
+        const configured = await Config.readValue(
+            "i18n",
+            "language",
+        );
+        if (isLanguage(configured)) {
+            language = configured;
+        } else {
+            log.warn(`不支持的语言设置，已回退到 ${language}`);
+        }
     } catch (error) {
-        Log.error(`恢复语言配置失败：${String(error)}`);
-        return "zh-CN";
+        log.error(
+            `恢复语言配置失败，使用默认值 ${language}`,
+            error,
+        );
     }
+
+    log.info(`语言初始化完成：${language}`);
+    return language;
 }
 
 // 按语言保存全局翻译键，注册过程不区分文本来自哪个业务。
@@ -82,7 +103,9 @@ export function registerTranslations(resources: TranslationResource): void {
 
         for (const key of Object.keys(resource)) {
             if (Object.prototype.hasOwnProperty.call(registeredTable, key)) {
-                throw new Error(`翻译键重复：${language}/${key}`);
+                const message = `翻译键重复：${language}/${key}`;
+                log.error(message);
+                throw new Error(message);
             }
         }
     }
@@ -95,7 +118,11 @@ export function registerTranslations(resources: TranslationResource): void {
             registeredTable[key] = resource[key];
         }
     }
+    log.info(`翻译资源注册完成，中文 ${Object.keys(resources["zh-CN"]).length} 项，英文 ${Object.keys(resources["en-US"]).length} 项`);
 }
+
+// 同一语言的同一缺失键只提醒一次，避免界面重复渲染产生重复警告。
+const reportedFallbacks = new Set<string>();
 
 // 维护当前界面语言，在语言变化时同步页面标记并保存用户选择。
 export function I18nProvider(props: I18nProviderProps) {
@@ -108,6 +135,7 @@ export function I18nProvider(props: I18nProviderProps) {
     // 切换界面语言并通知上层，再保存用户选择。
     async function updateLanguage(nextLanguage: Language): Promise<void> {
         setLanguage(nextLanguage);
+        log.info(`切换语言：${language} → ${nextLanguage}`);
 
         if (props.onLanguageChange) {
             props.onLanguageChange(nextLanguage);
@@ -115,9 +143,17 @@ export function I18nProvider(props: I18nProviderProps) {
 
         // 保存用户选择的语言，写入失败时保留当前界面语言并记录错误。
         try {
-            await Config.writeValue("i18n", "language", nextLanguage);
+            await Config.writeValue(
+                "i18n",
+                "language",
+                nextLanguage,
+            );
+            log.info(`语言配置保存成功：${nextLanguage}`);
         } catch (error) {
-            Log.error(`保存语言配置失败：${String(error)}`);
+            log.error(
+                "保存语言配置失败",
+                error,
+            );
         }
     }
 
@@ -132,6 +168,11 @@ export function I18nProvider(props: I18nProviderProps) {
         const englishTable = translationTables["en-US"];
 
         if (Object.prototype.hasOwnProperty.call(englishTable, key)) {
+            const missingKey = `${language}/${key}`;
+            if (!reportedFallbacks.has(missingKey)) {
+                reportedFallbacks.add(missingKey);
+                log.warn(`翻译缺失，使用英文：${missingKey}`);
+            }
             return englishTable[key];
         }
 
@@ -156,7 +197,9 @@ export function useI18n(): I18nContextValue {
     const context = useContext(I18nContext);
 
     if (!context) {
-        throw new Error("useI18n 必须在 I18nProvider 内使用");
+        const message = "useI18n 必须在 I18nProvider 内使用";
+        log.error(message);
+        throw new Error(message);
     }
 
     return context;

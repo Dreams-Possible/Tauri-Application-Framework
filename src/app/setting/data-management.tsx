@@ -1,6 +1,7 @@
 // 数据管理窗口展示应用数据目录，并允许用户选择和删除不再需要的文件或文件夹。
 import {
     useEffect,
+    useRef,
     useState,
 } from "react";
 import type { ReactNode } from "react";
@@ -9,11 +10,16 @@ import {
     Folder,
 } from "lucide-react";
 import { CONFIG_DIRECTORY } from "../../base/config";
-import { LOG_DIRECTORY } from "../../base/log";
+import {
+    Log,
+    LOG_DIRECTORY,
+} from "../../base/log";
 import { Dialog } from "../../framework/dialog";
 import { useI18n } from "../../framework/i18n";
 import { data } from "../../platform";
 import type { DataEntry } from "../../platform/data";
+
+const log = Log.forModule("dataManagement");
 
 // 已知目录名称对应界面上的用途说明，其他目录不添加标识。
 const directoryPurposeKeys = new Map<string, string>([
@@ -38,6 +44,7 @@ export function DataManagementView() {
     const [loading, setLoading] = useState(true);
     const [deleting, setDeleting] = useState(false);
     const [errorMessage, setErrorMessage] = useState("");
+    const initialized = useRef(false);
 
     // 读取指定目录的直接子项，并同步列表的加载和错误状态。
     async function loadEntries(path: readonly string[]): Promise<void> {
@@ -46,7 +53,16 @@ export function DataManagementView() {
         try {
             const nextEntries = await data.list(path);
             setEntries(nextEntries);
+            // 同一窗口只记录首次加载，切换目录或刷新列表时不重复报告初始化。
+            if (!initialized.current) {
+                initialized.current = true;
+                log.info("数据管理目录初始化完成");
+            }
         } catch (error) {
+            log.error(
+                "读取应用数据目录失败",
+                error,
+            );
             setEntries([]);
             setErrorMessage(getErrorMessage(error));
         } finally {
@@ -77,6 +93,11 @@ export function DataManagementView() {
         }
 
         const selectedName = selectedEntry[0];
+        const segments = [
+            ...currentPath,
+            selectedName,
+        ];
+        let operation = "显示应用数据删除确认框";
         setDeleting(true);
         setErrorMessage("");
         try {
@@ -87,10 +108,23 @@ export function DataManagementView() {
             if (!confirmed) {
                 return;
             }
-            await data.remove([...currentPath, selectedName]);
+            // 删除当前会话日志或日志目录时，后续日志需要写入新文件。
+            operation = "准备删除应用数据";
+            await Log.prepareRemoval(segments);
+            operation = "删除应用数据";
+            await data.remove(segments);
+            log.info("删除应用数据成功");
+            // 轮换日志后等新文件落盘，再更新日志目录或其上级列表。
+            if (segments[0] === LOG_DIRECTORY) {
+                await Log.flush();
+            }
             setSelectedEntry(null);
             await loadEntries(currentPath);
         } catch (error) {
+            log.error(
+                `${operation}失败`,
+                error,
+            );
             setErrorMessage(getErrorMessage(error));
         } finally {
             setDeleting(false);

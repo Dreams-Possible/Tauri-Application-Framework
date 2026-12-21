@@ -49,21 +49,27 @@ export async function message(
     );
 }
 
-// 只有用户明确点击确定时才返回 true。
-export async function confirm(text: string): Promise<boolean> {
+// 未识别的系统返回值留给上层区分，只有明确的确定操作才返回 true。
+export async function confirm(text: string): Promise<boolean | undefined> {
     const result = await show(
         text,
         "warning",
         "OkCancel",
     );
-    return result === "Ok";
+    if (result === "Ok") {
+        return true;
+    }
+    if (result === "Cancel") {
+        return false;
+    }
+    return undefined;
 }
 
-// 关闭按钮、Esc 和未知返回值一律作为取消处理。
+// 关闭按钮和 Esc 表示取消，其他未识别的返回值交给调用方处理。
 export async function choice(
     text: string,
     labels: ChoiceLabels,
-): Promise<"primary" | "secondary" | "cancel"> {
+): Promise<"primary" | "secondary" | "cancel" | undefined> {
     const result = await show(
         text,
         "warning",
@@ -84,5 +90,5 @@ export async function choice(
     if (result === labels.secondary) {
         return "secondary";
     }
-    return "cancel";
+    return undefined;
 }

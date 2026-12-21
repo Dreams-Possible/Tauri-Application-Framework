@@ -104,17 +104,30 @@ function invalidFileName(name: string) {
     return `${name}_${timestamp}_invalid.json`;
 }
 
-// 初始化配置文件。已有配置损坏时，先恢复默认设置，再抛错通知调用方。
+// 调用方根据初始化结果区分首次创建、正常加载和损坏后的恢复。
+type InitializationResult =
+    | { status: "created" | "loaded" }
+    | {
+        status: "restored";
+        backupName: string;
+        reason: unknown;
+    };
+
+// 配置损坏时先备份再恢复，只有实际读写或备份失败才中止初始化。
 export async function initialize(
     name: string,
     defaults: JsonObject,
-): Promise<void> {
+): Promise<InitializationResult> {
     const fileName = `${name}.json`;
     const defaultSnapshot = structuredClone(defaults);
 
     // 首次使用时直接写入整份默认配置。
     let values = defaultSnapshot;
-    if (await data.exists([CONFIG_DIRECTORY, fileName])) {
+    const exists = await data.exists([
+        CONFIG_DIRECTORY,
+        fileName,
+    ]);
+    if (exists) {
         const text = await data.read([CONFIG_DIRECTORY, fileName]);
         try {
             // 保留有效设置，补齐缺失项，过滤未声明的设置。
@@ -125,13 +138,21 @@ export async function initialize(
             await data.rename([CONFIG_DIRECTORY, fileName], [CONFIG_DIRECTORY, backupName]);
             await writeAll(name, defaultSnapshot);
             defaultConfigs.set(name, defaultSnapshot);
-            throw new Error(`无效配置已备份为 ${backupName}，已恢复默认设置：${String(error)}`);
+            return {
+                status: "restored",
+                backupName,
+                reason: error,
+            };
         }
     }
 
     // 写入成功后再登记本次读写使用的默认设置。
     await writeAll(name, values);
     defaultConfigs.set(name, defaultSnapshot);
+    if (exists) {
+        return { status: "loaded" };
+    }
+    return { status: "created" };
 }
 
 // 读取整份配置，在返回结果中补齐缺失项并忽略未声明的设置。

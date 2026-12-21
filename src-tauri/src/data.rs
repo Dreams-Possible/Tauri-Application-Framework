@@ -51,7 +51,10 @@ fn resolve(app: &tauri::AppHandle, segments: &[String]) -> Result<PathBuf, Strin
 // 检查应用数据目录内的文件或目录是否存在。
 #[tauri::command]
 pub fn data_exists(app: tauri::AppHandle, segments: Vec<String>) -> Result<bool, String> {
-    Ok(resolve(&app, &segments)?.exists())
+    // 区分路径不存在与访问失败，避免上层在无法读取原配置时尝试创建默认配置。
+    resolve(&app, &segments)?
+        .try_exists()
+        .map_err(|error| format!("检查应用数据路径失败: {error}"))
 }
 
 // 列出指定目录直接包含的文件和文件夹，空路径表示应用数据根目录。
@@ -67,7 +70,11 @@ pub fn data_list(
     } else {
         resolve(&app, &segments)?
     };
-    if !directory.exists() {
+    // 未创建过的目录显示为空，权限或设备异常则交给调用方处理。
+    if !directory
+        .try_exists()
+        .map_err(|error| format!("检查应用数据目录失败: {error}"))?
+    {
         return Ok(Vec::new());
     }
 

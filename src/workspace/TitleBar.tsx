@@ -22,6 +22,8 @@ import {
     toggleMaximizeWindow,
 } from "./windowActions";
 
+const log = Log.forModule("titleBar");
+
 // 菜单项按注册顺序显示，点击后执行对应操作。
 interface MenuItem {
     content: string;
@@ -44,19 +46,25 @@ const menus: MenuRegistration[] = [];
 // 应用启动时只能指定一次图标，避免不同模块互相覆盖。
 export function registerAppIcon(icon: ReactNode): void {
     if (appIcon) {
-        throw new Error("应用图标已注册");
+        const message = "应用图标已注册";
+        log.error(message);
+        throw new Error(message);
     }
     appIcon = { node: icon };
+    log.info("已注册应用图标");
 }
 
 // 应用菜单按注册顺序追加，同一标题只能注册一次。
 export function registerMenu(menu: MenuRegistration): void {
     for (const existing of menus) {
         if (existing.title === menu.title) {
-            throw new Error(`菜单标题重复：${menu.title}`);
+            const message = `菜单标题重复：${menu.title}`;
+            log.error(message);
+            throw new Error(message);
         }
     }
     menus.push(menu);
+    log.info(`注册菜单：${menu.title}，共 ${menu.items.length} 项`);
 }
 
 // 按注册顺序渲染菜单，负责展开、收起和执行选中的命令。
@@ -90,6 +98,8 @@ function MenuBar() {
         // 各菜单自行处理业务错误，此处只接收未处理的命令异常。
         async function handleClick() {
             setActiveMenu(null);
+            // 命令可能弹出确认框或被用户取消，业务结果由实际操作方记录。
+            log.info(`触发菜单命令：${item.content}`);
             try {
                 await item.onClick(translate);
             } catch (error) {
@@ -101,11 +111,17 @@ function MenuBar() {
                         return action;
                     },
                 );
-                Log.error(`${title}：${String(error)}`);
+                log.error(
+                    `执行菜单命令失败：${item.content}`,
+                    error,
+                );
                 try {
                     await Dialog.error(`${title}\n${String(error)}`);
                 } catch (dialogError) {
-                    Log.error(String(dialogError));
+                    log.error(
+                        `显示菜单错误提示失败：${item.content}`,
+                        dialogError,
+                    );
                 }
             }
         }

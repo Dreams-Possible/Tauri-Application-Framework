@@ -2,6 +2,8 @@
 import {
     createContext,
     useContext,
+    useEffect,
+    useRef,
     useState,
 } from "react";
 import type { ReactNode } from "react";
@@ -26,6 +28,8 @@ import {
 } from "./TitleBar";
 import { useWindowCloseGuard } from "./windowActions";
 import "./workspace.css";
+
+const log = Log.forModule("workspace");
 
 export { SpaceFile } from "./spaceFile";
 export type { FileCodec } from "./spaceFile";
@@ -140,52 +144,85 @@ registerMenu({
     ],
 });
 
-// 在写入前拒绝同类条目中的重复 id，避免界面入口指向不唯一。
-function ensureUniqueId(
-    registrations: { id: string }[],
-    id: string,
+// 工作区注册和调用约定被破坏时，记录原因并保留原有的异常传播。
+function failWorkspaceOperation(message: string): never {
+    log.error(message);
+    throw new Error(message);
+}
+
+// 同类条目只能注册一次，成功写入后记录所属区域和标识。
+function registerEntry<T extends { id: string }>(
+    area: string,
+    registrations: T[],
+    entry: T,
 ): void {
     for (const registration of registrations) {
-        if (registration.id === id) {
-            throw new Error(`工作区条目 ID 重复：${id}`);
+        if (registration.id === entry.id) {
+            failWorkspaceOperation(`工作区条目 ID 重复：${entry.id}`);
         }
     }
+    registrations.push(entry);
+    log.info(`注册${area}：${entry.id}`);
 }
 
 // 注册一个活动入口，点击后在侧边区域显示调用方提供的面板。
 export function registerTopActivity(registration: TopActivityRegistration): void {
-    ensureUniqueId(topActivityRegistrations, registration.id);
-    topActivityRegistrations.push(registration);
+    registerEntry(
+        "顶部活动入口",
+        topActivityRegistrations,
+        registration,
+    );
 }
 
 // 注册一个底部活动入口及其选项，点击入口时由工作区统一显示菜单。
 export function registerBottomActivity(registration: BottomActivityRegistration): void {
-    ensureUniqueId(bottomActivityRegistrations, registration.id);
-    bottomActivityRegistrations.push(registration);
+    registerEntry(
+        "底部活动入口",
+        bottomActivityRegistrations,
+        registration,
+    );
 }
 
 // 注册一个编辑器定义，之后可由其 id 在工作区中打开。
 export function registerEditor(registration: EditorRegistration): void {
-    ensureUniqueId(editorRegistrations, registration.id);
-    editorRegistrations.push(registration);
+    registerEntry(
+        "编辑器",
+        editorRegistrations,
+        registration,
+    );
 }
 
 // 注册一个状态条目，工作区提供统一外壳，程序提供显示内容和可选操作。
 export function registerStatus(registration: StatusRegistration): void {
-    ensureUniqueId(statusRegistrations, registration.id);
-    statusRegistrations.push(registration);
+    registerEntry(
+        "状态栏条目",
+        statusRegistrations,
+        registration,
+    );
 }
 
 // 注册一个前置窗口的内容，之后只能通过其 id 主动唤起。
 export function registerFrontWindow(registration: FrontWindowRegistration): void {
-    ensureUniqueId(frontWindowRegistrations, registration.id);
-    frontWindowRegistrations.push(registration);
+    registerEntry(
+        "前置窗口",
+        frontWindowRegistrations,
+        registration,
+    );
 }
 
 // 组合已注册的工作区条目，并维护活动入口和编辑器标签的当前状态。
 export function Workspace() {
     const { translate } = useI18n();
     useWindowCloseGuard();
+    const initialized = useRef(false);
+
+    // 只在首次完成挂载后记录初始化，避免开发模式重复执行副作用时重复报告。
+    useEffect(function logWorkspaceReady() {
+        if (!initialized.current) {
+            initialized.current = true;
+            log.info("工作区初始化完成");
+        }
+    }, []);
 
     // 打开快捷键直接触发工作区的文件选择。
     function handleOpenShortcut() {
@@ -238,15 +275,19 @@ export function Workspace() {
         });
 
         if (!exists) {
-            throw new Error(`未注册的工作区编辑器：${id}`);
+            failWorkspaceOperation(`未注册的工作区编辑器：${id}`);
         }
 
         if (!openEditorIds.includes(id)) {
-            setOpenEditorIds([...openEditorIds, id]);
+            setOpenEditorIds([
+                ...openEditorIds,
+                id,
+            ]);
+            log.info(`打开编辑器：${id}`);
+        } else if (id !== activeEditorId) {
+            log.info(`切换到已打开的编辑器：${id}`);
         }
-
         setActiveEditorId(id);
-        Log.info(`打开编辑器：${id}`);
     }
 
     // 移除指定编辑器标签；关闭当前标签时切换到相邻的已打开标签。
@@ -254,6 +295,7 @@ export function Workspace() {
         const closingIndex = openEditorIds.indexOf(id);
 
         if (closingIndex < 0) {
+            log.warn(`忽略关闭请求，编辑器未打开：${id}`);
             return;
         }
 
@@ -266,7 +308,7 @@ export function Workspace() {
             const nextActiveId = remainingIds[closingIndex] ?? remainingIds[closingIndex - 1];
             setActiveEditorId(nextActiveId);
         }
-        Log.info(`关闭编辑器：${id}`);
+        log.info(`关闭编辑器：${id}`);
     }
 
     // 让唯一的前置窗口显示指定注册项，已有内容时直接替换。
@@ -276,17 +318,21 @@ export function Workspace() {
         });
 
         if (!exists) {
-            throw new Error(`未注册的前置窗口：${id}`);
+            failWorkspaceOperation(`未注册的前置窗口：${id}`);
         }
 
         setFrontWindowId(id);
-        Log.info(`打开前置窗口：${id}`);
+        if (frontWindowId === null) {
+            log.info(`打开前置窗口：${id}`);
+        } else if (frontWindowId !== id) {
+            log.info(`将前置窗口从 ${frontWindowId} 切换到 ${id}`);
+        }
     }
 
     // 清空当前前置窗口 id，使浮层及其内容一起卸载。
     function closeFrontWindow(): void {
         if (frontWindowId !== null) {
-            Log.info(`关闭前置窗口：${frontWindowId}`);
+            log.info(`关闭前置窗口：${frontWindowId}`);
         }
         setFrontWindowId(null);
     }
@@ -322,9 +368,18 @@ export function Workspace() {
         // 将单个注册选项转换为统一按钮，并把工作区操作交给程序回调。
         function renderMenuItem(item: BottomActivityMenuItem): ReactNode {
             // 菜单完成当前操作后即关闭，前置窗口等后续界面由程序自行打开。
-            function handleMenuItemClick(): void {
+            async function handleMenuItemClick(): Promise<void> {
                 closeBottomActivityMenu();
-                item.onClick(menuControls);
+                log.info(`触发底部菜单命令：${item.id}`);
+                try {
+                    await item.onClick(menuControls);
+                } catch (error) {
+                    log.error(
+                        `执行底部菜单命令失败：${item.id}`,
+                        error,
+                    );
+                    throw error;
+                }
             }
 
             return (
@@ -412,6 +467,11 @@ export function Workspace() {
                                 closeBottomActivityMenu();
                                 setActiveTopActivityId(registration.id);
                                 setSidebarVisible(!isActive);
+                                if (isActive) {
+                                    log.info(`收起侧边栏：${registration.id}`);
+                                } else {
+                                    log.info(`显示侧边栏：${registration.id}`);
+                                }
                             }
 
                             return (
@@ -488,7 +548,7 @@ export function Workspace() {
 
                                     // 标签主体用于切换当前显示的编辑器。
                                     function selectEditor(): void {
-                                        setActiveEditorId(id);
+                                        openEditor(id);
                                     }
 
                                     // 标签末尾按钮只关闭当前这一项编辑器。
@@ -544,12 +604,28 @@ export function Workspace() {
                             );
                         }
 
+                        const onClick = registration.onClick;
+
+                        // 记录状态栏操作的来源，便于将回调异常定位到注册项。
+                        async function handleStatusClick() {
+                            log.info(`触发状态栏操作：${registration.id}`);
+                            try {
+                                await onClick();
+                            } catch (error) {
+                                log.error(
+                                    `状态栏操作失败：${registration.id}`,
+                                    error,
+                                );
+                                throw error;
+                            }
+                        }
+
                         return (
                             <button
                                 key={registration.id}
                                 type="button"
                                 className="workspace-status-item"
-                                onClick={registration.onClick}
+                                onClick={handleStatusClick}
                             >
                                 {registration.view}
                             </button>
@@ -567,7 +643,7 @@ export function useWorkspace(): WorkspaceContextValue {
     const context = useContext(WorkspaceContext);
 
     if (!context) {
-        throw new Error("useWorkspace 必须在 Workspace 内使用");
+        failWorkspaceOperation("useWorkspace 必须在 Workspace 内使用");
     }
 
     return context;
