@@ -82,4 +82,5 @@ export const SpaceFile = {
     read: content.read,
     update: content.update,
     useDocument: content.useDocument,
+    subscribe: content.subscribe,
 };

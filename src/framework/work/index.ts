@@ -211,6 +211,7 @@ function register<T>(registration: WorkRegistration<T>) {
         useDocument,
         read,
         update,
+        subscribe,
     };
 }
 

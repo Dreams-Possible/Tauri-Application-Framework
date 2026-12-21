@@ -1,15 +1,27 @@
-// 所有组件共用一个键盘监听器，快捷键只在注册组件挂载期间生效。
-import { useEffect, useLayoutEffect, useRef } from "react";
+// 当前窗口共用一个键盘监听器，每个组合键在同一时刻只能注册一次。
+import {
+    type RefObject,
+    useEffect,
+    useLayoutEffect,
+    useRef,
+} from "react";
 
+// 每次按键时，由注册方根据当前事件和业务状态决定是否接管。
 interface Binding {
-    key: string;
     callback: () => void;
+    enabled?: (event: KeyboardEvent) => boolean;
 }
 
-const bindings: Binding[] = [];
+const bindings = new Map<
+    string,
+    RefObject<Binding>
+>();
 
-// 只拦截已注册的快捷键，同一按键事件最多执行一个操作。
+// 仅拦截满足条件的快捷键，输入法和已处理的事件继续交给原控件。
 function handleKeyDown(event: KeyboardEvent): void {
+    if (event.defaultPrevented || event.isComposing) {
+        return;
+    }
     if (!event.ctrlKey || event.altKey || event.metaKey || !/^[a-z]$/i.test(event.key)) {
         return;
     }
@@ -20,49 +32,71 @@ function handleKeyDown(event: KeyboardEvent): void {
     }
     key += event.key.toLowerCase();
 
-    for (let index = bindings.length - 1; index >= 0; index--) {
-        const binding = bindings[index];
-        if (binding.key === key) {
-            event.preventDefault();
-            // 长按时继续拦截默认操作，只在首次按下时执行业务回调。
-            if (!event.repeat) {
-                binding.callback();
-            }
-            return;
-        }
+    const binding = bindings.get(key)?.current;
+    if (!binding) {
+        return;
+    }
+    if (binding.enabled && !binding.enabled(event)) {
+        return;
+    }
+
+    // 长按时继续拦截默认操作，只在首次按下时执行业务回调。
+    event.preventDefault();
+    if (!event.repeat) {
+        binding.callback();
     }
 }
 
-// 首个组件注册时开始监听，最后一个快捷键注销后停止监听。
-export function useShortcut(shortcut: string, callback: () => void): void {
-    // 只允许 Ctrl 或 Ctrl+Shift 搭配一个英文字母，保留普通输入和其他组合键。
+// 组件挂载时占用组合键，卸载或更换组合键时释放。
+export function useShortcut(
+    shortcut: string,
+    callback: () => void,
+    enabled?: (event: KeyboardEvent) => boolean,
+): void {
     if (!/^ctrl\+(shift\+)?[a-z]$/i.test(shortcut)) {
         throw new Error(`无效快捷键：${shortcut}，仅支持 Ctrl+字母 或 Ctrl+Shift+字母`);
     }
     const key = shortcut.toLowerCase();
-    const callbackRef = useRef(callback);
+    const binding = useRef<Binding>({
+        callback,
+        enabled,
+    });
 
-    // 界面更新后使用最新的回调，保留同一快捷键原有的注册顺序。
-    useLayoutEffect(() => {
-        callbackRef.current = callback;
-    }, [callback]);
+    // 更新判断条件和回调时保持原绑定，避免重复注册。
+    useLayoutEffect(function updateBinding() {
+        binding.current = {
+            callback,
+            enabled,
+        };
+    }, [
+        callback,
+        enabled,
+    ]);
 
-    useEffect(() => {
-        function run(): void {
-            callbackRef.current();
+    // 即使当前不可用，组合键仍属于注册它的组件。
+    useEffect(function registerShortcut() {
+        if (bindings.has(key)) {
+            throw new Error(`快捷键重复：${shortcut}`);
+        }
+        bindings.set(
+            key,
+            binding,
+        );
+        if (bindings.size === 1) {
+            window.addEventListener(
+                "keydown",
+                handleKeyDown,
+            );
         }
 
-        const binding = { key, callback: run };
-        bindings.push(binding);
-        if (bindings.length === 1) {
-            window.addEventListener("keydown", handleKeyDown);
-        }
-
-        // 组件卸载或改用其他快捷键时，注销旧绑定。
-        return () => {
-            bindings.splice(bindings.indexOf(binding), 1);
-            if (bindings.length === 0) {
-                window.removeEventListener("keydown", handleKeyDown);
+        // 最后一个快捷键释放后注销共享监听。
+        return function unregisterShortcut() {
+            bindings.delete(key);
+            if (bindings.size === 0) {
+                window.removeEventListener(
+                    "keydown",
+                    handleKeyDown,
+                );
             }
         };
     }, [key]);

@@ -27,7 +27,7 @@ interface MenuItem {
     content: string;
     // 辅助文字仅用于展示，可以是快捷键或其他翻译键。
     auxiliaryText?: string;
-    // 注册发生在启动时，点击时再传入当前语言的翻译函数。
+    // 点击时传入当前语言的翻译函数，业务回调须根据最新状态判断能否执行。
     onClick: (translate: Translate) => void | Promise<void>;
 }
 
@@ -37,12 +37,16 @@ export interface MenuRegistration {
     items: MenuItem[];
 }
 
-let appIcon: ReactNode = null;
+// 图标内容可以为空，是否已注册由外层对象表示。
+let appIcon: { node: ReactNode } | undefined;
 const menus: MenuRegistration[] = [];
 
-// 启动时多次指定图标，以最后一次注册的内容为准。
+// 应用启动时只能指定一次图标，避免不同模块互相覆盖。
 export function registerAppIcon(icon: ReactNode): void {
-    appIcon = icon;
+    if (appIcon) {
+        throw new Error("应用图标已注册");
+    }
+    appIcon = { node: icon };
 }
 
 // 应用菜单按注册顺序追加，同一标题只能注册一次。
@@ -210,7 +214,7 @@ export function TitleBar() {
             data-tauri-drag-region={true}
         >
             <div className="workspace-app-icon">
-                {appIcon}
+                {appIcon?.node}
             </div>
             <MenuBar />
             <div
