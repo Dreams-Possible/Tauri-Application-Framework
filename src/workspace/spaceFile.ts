@@ -1,4 +1,4 @@
-// 工作区负责开关文件，打开时解码一次，保存时才将最新内容编码为字节。
+// 工作区按应用注册的文件格式新建和读取文档，保存时才将当前内容编码为字节。
 import { Log } from "../base/log";
 import { Work } from "../framework/work";
 import type { WorkDocument } from "../framework/work";
@@ -9,15 +9,40 @@ import {
 
 const log = Log.forModule("spaceFile");
 
-// 同一份格式规则负责文件字节与内存内容之间的双向转换。
-export interface FileCodec<T> {
+// 每次新建都生成独立的初始内容，打开和保存使用同一格式解码和编码。
+export interface FileFormat<T> {
+    create: () => T;
     decode: (bytes: number[]) => T;
     encode: (data: T) => number[];
 }
 
-// 首次请求打开文件时固定格式，避免读取与保存使用不同的转换规则。
-let codec: FileCodec<unknown> | undefined;
+// 从首次新建或打开文件起固定格式，确保保存时仍按原来的规则编码。
+let format: FileFormat<unknown> | undefined;
 let started = false;
+
+// 先准备初始内容，避免应用初始化失败时留下未使用的后端编号。
+async function create(name: string): Promise<WorkDocument<unknown>> {
+    started = true;
+    try {
+        // 未注册文件格式时，每份文档从独立的空字节数组开始。
+        let data: unknown = [];
+        if (format) {
+            data = format.create();
+        }
+        const id = await documents.create();
+        return {
+            id,
+            name,
+            data,
+        };
+    } catch (error) {
+        log.error(
+            "新建工作区文档失败",
+            error,
+        );
+        throw error;
+    }
+}
 
 // 关闭文件与解码失败后的回收共用同一处编号释放逻辑。
 async function close(id: number): Promise<void> {
@@ -50,9 +75,9 @@ async function open() {
     }
 
     let data: unknown = file.bytes;
-    if (codec) {
+    if (format) {
         try {
-            data = codec.decode(file.bytes);
+            data = format.decode(file.bytes);
         } catch (error) {
             log.error(
                 `解码所选文件失败，ID=${file.id}`,
@@ -69,12 +94,15 @@ async function open() {
     };
 }
 
-// 所有保存请求都经过同一处转换，编码失败时不会写入磁盘。
-async function save(file: WorkDocument<unknown>) {
+// 保存和另存为共用编码流程，用户取消选择位置时将 null 交给 Work。
+async function save(
+    file: WorkDocument<unknown>,
+    saveAs: boolean,
+): Promise<string | null> {
     let bytes: number[];
-    if (codec) {
+    if (format) {
         try {
-            bytes = codec.encode(file.data);
+            bytes = format.encode(file.data);
         } catch (error) {
             log.error(
                 `编码当前文档失败，ID=${file.id}`,
@@ -83,19 +111,18 @@ async function save(file: WorkDocument<unknown>) {
             throw error;
         }
     } else {
-        // 未指定格式时，内存中直接保留打开文件时的字节数组。
+        // 未指定格式时，新建和打开的文档都直接保存字节数组。
         if (!Array.isArray(file.data)) {
-            log.error("未注册编解码器且文档内容不是字节数组");
+            log.error("未注册文件格式且文档内容不是字节数组");
             throw new Error("工作区文件内容必须是字节数组");
         }
         bytes = file.data;
     }
-    let name: string | null;
     try {
-        name = await documents.save(
+        return await documents.save(
             file.id,
             bytes,
-            false,
+            saveAs,
         );
     } catch (error) {
         log.error(
@@ -104,35 +131,31 @@ async function save(file: WorkDocument<unknown>) {
         );
         throw error;
     }
-    if (name === null) {
-        // 普通保存使用原路径，成功后必须返回文件名。
-        log.error("保存后未收到文件名");
-        throw new Error("文件未保存");
-    }
-    return name;
 }
 
 // 文件编号与内容统一由 Work 持有，关闭时释放编号对应的保存位置。
 const content = Work.register<unknown>({
+    create,
     open,
     save,
     close,
 });
 
 // 启动时指定一次文件格式，并返回与该格式匹配的内容访问接口。
-function registerCodec<T>(format: FileCodec<T>) {
-    if (started || codec) {
-        log.error("文档编解码器重复注册或注册晚于首次打开");
-        throw new Error("文件格式只能在首次打开文件前注册一次");
+function registerFormat<T>(fileFormat: FileFormat<T>) {
+    if (started || format) {
+        const message = "文件格式只能在首次新建或打开文件前注册一次";
+        log.error(message);
+        throw new Error(message);
     }
-    codec = format as FileCodec<unknown>;
-    log.info("文档编解码器注册完成");
+    format = fileFormat as FileFormat<unknown>;
+    log.info("文件格式注册完成");
     return content as ReturnType<typeof Work.register<T>>;
 }
 
-// 公开文件内容的读写和订阅能力，文件开关和保存沿用 Work 的统一入口。
+// 公开文件内容的读写和订阅能力，文档操作沿用 Work 的统一入口。
 export const SpaceFile = {
-    registerCodec,
+    registerFormat,
     read: content.read,
     update: content.update,
     useDocument: content.useDocument,

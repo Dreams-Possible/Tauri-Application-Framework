@@ -12,7 +12,7 @@ import type { Translate } from "./messages";
 
 const log = Log.forModule("fileActions");
 
-// 打开其他文件和关闭当前文件共用相同的保存选择。
+// 新建、打开和关闭文件时共用相同的保存选择。
 function resolveChanges(translate: Translate): ResolveChanges {
     // 在确认时使用当前文件名，关闭弹窗等同于取消。
     return async function askToSave(name) {
@@ -44,7 +44,7 @@ function resolveChanges(translate: Translate): ResolveChanges {
 // 忽略重复操作，区分文件状态提醒和实际读写错误。
 async function reportFileError(
     error: unknown,
-    operation: "open" | "save" | "close",
+    operation: "create" | "open" | "save" | "saveAs" | "close",
     translate: Translate,
 ): Promise<void> {
     try {
@@ -86,6 +86,23 @@ async function reportFileError(
     }
 }
 
+// 用当前界面语言生成临时文件名，首次保存后显示实际文件名。
+export async function createFile(translate: Translate) {
+    try {
+        log.info("请求新建文件");
+        await Work.create(
+            translate("workspace.file.untitled"),
+            resolveChanges(translate),
+        );
+    } catch (error) {
+        await reportFileError(
+            error,
+            "create",
+            translate,
+        );
+    }
+}
+
 // 选择新文件前先处理原文件的修改。
 export async function openFile(translate: Translate) {
     try {
@@ -109,6 +126,20 @@ export async function saveFile(translate: Translate) {
         await reportFileError(
             error,
             "save",
+            translate,
+        );
+    }
+}
+
+// 从菜单或快捷键发起另存为，用户取消选择时保留原文档。
+export async function saveFileAs(translate: Translate) {
+    try {
+        log.info("请求另存为");
+        await Work.saveAs();
+    } catch (error) {
+        await reportFileError(
+            error,
+            "saveAs",
             translate,
         );
     }

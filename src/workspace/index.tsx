@@ -17,8 +17,10 @@ import { useShortcut } from "../framework/shortcut";
 
 import {
     closeFile,
+    createFile,
     openFile,
     saveFile,
+    saveFileAs,
 } from "./fileActions";
 import "./messages";
 import type { Translate } from "./messages";
@@ -32,7 +34,7 @@ import "./workspace.css";
 const log = Log.forModule("workspace");
 
 export { SpaceFile } from "./spaceFile";
-export type { FileCodec } from "./spaceFile";
+export type { FileFormat } from "./spaceFile";
 export { registerAppIcon } from "./TitleBar";
 export { registerMenu };
 export type { MenuRegistration } from "./TitleBar";
@@ -114,8 +116,10 @@ const WorkspaceContext = createContext<WorkspaceContextValue | undefined>(undefi
 
 // 菜单右侧提示与键盘绑定共用同一份定义。
 const fileShortcuts = {
+    create: "Ctrl+N",
     open: "Ctrl+O",
     save: "Ctrl+S",
+    saveAs: "Ctrl+Shift+S",
 };
 
 // 从菜单关闭文件时无需继续退出窗口。
@@ -128,6 +132,11 @@ registerMenu({
     title: "workspace.file",
     items: [
         {
+            content: "workspace.file.create",
+            auxiliaryText: fileShortcuts.create,
+            onClick: createFile,
+        },
+        {
             content: "workspace.file.open",
             auxiliaryText: fileShortcuts.open,
             onClick: openFile,
@@ -136,6 +145,11 @@ registerMenu({
             content: "workspace.file.save",
             auxiliaryText: fileShortcuts.save,
             onClick: saveFile,
+        },
+        {
+            content: "workspace.file.saveAs",
+            auxiliaryText: fileShortcuts.saveAs,
+            onClick: saveFileAs,
         },
         {
             content: "workspace.file.close",
@@ -224,6 +238,11 @@ export function Workspace() {
         }
     }, []);
 
+    // 新建快捷键与文件菜单共用未保存修改的处理流程。
+    function handleCreateShortcut() {
+        void createFile(translate);
+    }
+
     // 打开快捷键直接触发工作区的文件选择。
     function handleOpenShortcut() {
         void openFile(translate);
@@ -234,6 +253,15 @@ export function Workspace() {
         void saveFile(translate);
     }
 
+    // 另存为快捷键始终请求选择保存位置。
+    function handleSaveAsShortcut() {
+        void saveFileAs(translate);
+    }
+
+    useShortcut(
+        fileShortcuts.create,
+        handleCreateShortcut,
+    );
     useShortcut(
         fileShortcuts.open,
         handleOpenShortcut,
@@ -241,6 +269,10 @@ export function Workspace() {
     useShortcut(
         fileShortcuts.save,
         handleSaveShortcut,
+    );
+    useShortcut(
+        fileShortcuts.saveAs,
+        handleSaveAsShortcut,
     );
 
     // 参考 VS Code layout.ts，首次布局取窗口宽度的四分之一，上限为 300px。
