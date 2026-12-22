@@ -22,6 +22,7 @@ import {
     saveFile,
     saveFileAs,
 } from "./fileActions";
+import { FileStatus } from "./FileStatus";
 import "./messages";
 import type { Translate } from "./messages";
 import {
@@ -156,6 +157,12 @@ registerMenu({
             onClick: handleCloseFile,
         },
     ],
+});
+
+// 默认文件状态排在应用注册的业务状态之前。
+registerStatus({
+    id: "workspace.file",
+    view: <FileStatus />,
 });
 
 // 工作区注册和调用约定被破坏时，记录原因并保留原有的异常传播。
