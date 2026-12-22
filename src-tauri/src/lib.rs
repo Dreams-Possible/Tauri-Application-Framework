@@ -18,6 +18,7 @@ pub fn run() {
             data::data_write,
             data::data_append,
             data::data_rename,
+            file::document_create,
             file::document_open,
             file::document_save,
             file::document_close,
