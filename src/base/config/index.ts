@@ -14,6 +14,19 @@ export interface JsonObject {
 // 记住每份配置的默认设置，供后续补齐缺失项和检查设置类型。
 const defaultConfigs = new Map<string, JsonObject>();
 
+// 所有配置共用一条队列，从读取旧值到写回文件都按调用顺序执行。
+let writeQueue: Promise<unknown> = Promise.resolve();
+
+// 上一笔成功或失败都继续执行下一笔，每个调用方只收到自己这笔的结果或错误。
+function enqueueWrite<T>(operation: () => Promise<T>): Promise<T> {
+    const result = writeQueue.then(
+        operation,
+        operation,
+    );
+    writeQueue = result;
+    return result;
+}
+
 // 判断一个值能否按设置名逐项处理。对象可以逐项处理，数组和空值作为单个设置值处理。
 function isObject(value: unknown): value is JsonObject {
     return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -113,13 +126,27 @@ type InitializationResult =
         reason: unknown;
     };
 
-// 配置损坏时先备份再恢复，只有实际读写或备份失败才中止初始化。
+// 初始化也会写回配置，先保留本次默认值，再与普通更新一起排队。
 export async function initialize(
     name: string,
     defaults: JsonObject,
 ): Promise<InitializationResult> {
-    const fileName = `${name}.json`;
     const defaultSnapshot = structuredClone(defaults);
+    // 轮到本次初始化时才检查和读取配置文件。
+    return enqueueWrite(function prepareConfig() {
+        return initializeFile(
+            name,
+            defaultSnapshot,
+        );
+    });
+}
+
+// 配置损坏时先备份再恢复，只有实际读写或备份失败才中止初始化。
+async function initializeFile(
+    name: string,
+    defaultSnapshot: JsonObject,
+): Promise<InitializationResult> {
+    const fileName = `${name}.json`;
 
     // 首次使用时直接写入整份默认配置。
     let values = defaultSnapshot;
@@ -174,21 +201,30 @@ export async function readValue(
     return values[key];
 }
 
-// 更新最外层的一个已声明设置，校验通过后保存整份配置。
-export async function writeValue(
+// 更新配置时先排队，确保读取的是前一笔操作完成后的文件。
+export function writeValue(
     name: string,
     key: string,
     value: JsonValue,
 ): Promise<void> {
-    const defaults = getDefaults(name);
-    if (!hasOwn(defaults, key)) {
-        throw new Error(`配置键未声明：${name}.${key}`);
-    }
+    // 等待先前的初始化和更新完成，再校验设置并写回整份配置。
+    return enqueueWrite(async function updateConfig() {
+        const defaults = getDefaults(name);
+        if (!hasOwn(defaults, key)) {
+            throw new Error(`配置键未声明：${name}.${key}`);
+        }
 
-    const values = await readAll(name);
-    values[key] = value;
-    const normalized = normalize(defaults, values);
-    await writeAll(name, normalized);
+        const values = await readAll(name);
+        values[key] = value;
+        const normalized = normalize(
+            defaults,
+            values,
+        );
+        await writeAll(
+            name,
+            normalized,
+        );
+    });
 }
 
 // 供其他模块初始化配置、读取整份配置或读写单个设置。
