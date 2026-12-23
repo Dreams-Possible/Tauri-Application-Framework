@@ -1,8 +1,9 @@
-// 设置窗口通过框架公开接口读取选项并切换语言和主题。
+// 设置窗口通过各模块的公开接口调整语言、主题和欢迎页启动偏好。
 import type {
     ChangeEvent,
     ReactNode,
 } from "react";
+
 import { Log } from "../../base/log";
 import {
     getLanguages,
@@ -14,11 +15,16 @@ import {
     isTheme,
     useTheme,
 } from "../../framework/theme";
+import {
+    setShowStartupEditor,
+    useShowStartupEditor,
+} from "../help/preferences";
+
 import "./setting.css";
 
 const log = Log.forModule("settings");
 
-// 显示当前语言和主题，并把用户选择交给框架完成更新与持久化。
+// 直接显示各模块的当前配置，选项变更由所属模块保存。
 export function SettingView() {
     const {
         language,
@@ -29,6 +35,7 @@ export function SettingView() {
         theme,
         setTheme,
     } = useTheme();
+    const showStartupEditor = useShowStartupEditor();
     const languages = getLanguages();
     const themes = getThemes();
 
@@ -68,6 +75,18 @@ export function SettingView() {
         }
     }
 
+    // 欢迎页偏好由帮助应用保存，切换时不改变当前标签。
+    async function handleStartupChange(event: ChangeEvent<HTMLInputElement>) {
+        try {
+            await setShowStartupEditor(event.currentTarget.checked);
+        } catch (error) {
+            log.error(
+                "切换欢迎页启动偏好失败",
+                error,
+            );
+        }
+    }
+
     // 两种下拉框共用同一渲染规则，选项直接来自框架返回值。
     function renderOption(option: string): ReactNode {
         return (
@@ -98,6 +117,16 @@ export function SettingView() {
             >
                 {themes.map(renderOption)}
             </select>
+            <label htmlFor="setting-show-welcome">{translate("setting.startup")}</label>
+            <label className="setting-startup">
+                <input
+                    id="setting-show-welcome"
+                    type="checkbox"
+                    checked={showStartupEditor}
+                    onChange={handleStartupChange}
+                />
+                {translate("setting.showWelcome")}
+            </label>
         </section>
     );
 }

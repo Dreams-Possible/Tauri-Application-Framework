@@ -4,5 +4,8 @@ export * as data from "./data";
 export * as dialogs from "./dialog";
 export * as documents from "./document";
 
-// 提供打开文档后界面可用的编号、文件名和内容类型。
-export type { OpenedDocument } from "./document";
+// 提供文档位置和打开结果类型，底层命令的返回顺序由平台层处理。
+export type {
+    DocumentLocation,
+    OpenedDocument,
+} from "./document";

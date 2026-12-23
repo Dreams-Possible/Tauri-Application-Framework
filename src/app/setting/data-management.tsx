@@ -18,6 +18,8 @@ import { Dialog } from "../../framework/dialog";
 import { useI18n } from "../../framework/i18n";
 import { data } from "../../platform";
 import type { DataEntry } from "../../platform/data";
+import { WorkspaceConfig } from "../../workspace";
+import { onHelpDataRemoved } from "../help/preferences";
 
 const log = Log.forModule("dataManagement");
 
@@ -113,6 +115,8 @@ export function DataManagementView() {
             await Log.prepareRemoval(segments);
             operation = "删除应用数据";
             await data.remove(segments);
+            WorkspaceConfig.onDataRemoved(segments);
+            onHelpDataRemoved(segments);
             log.info("删除应用数据成功");
             // 轮换日志后等新文件落盘，再更新日志目录或其上级列表。
             if (segments[0] === LOG_DIRECTORY) {

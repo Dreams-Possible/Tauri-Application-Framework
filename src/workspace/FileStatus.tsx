@@ -1,4 +1,4 @@
-// 显示当前文件名和未保存标记，状态栏不保留文档内容。
+// 显示当前文件名和未保存标记，悬停查看完整路径，不保留文档内容。
 import {
     type ReactNode,
     useSyncExternalStore,
@@ -13,17 +13,26 @@ function readFileName() {
     return SpaceFile.read()?.name;
 }
 
+// 另存到其他目录时文件名可能不变，悬停提示仍需更新。
+function readFilePath() {
+    return SpaceFile.read()?.path;
+}
+
 // 关闭文档后同时清除未保存标记。
 function hasUnsavedChanges() {
     return SpaceFile.read()?.modified ?? false;
 }
 
-// 分别订阅文件名和修改标记，避免 React 在切换后保留上一份文档的数据。
+// 只订阅状态栏使用的字符串和修改标记，避免保留上一份文档的数据。
 export function FileStatus() {
     const { translate } = useI18n();
     const fileName = useSyncExternalStore(
         SpaceFile.subscribe,
         readFileName,
+    );
+    const path = useSyncExternalStore(
+        SpaceFile.subscribe,
+        readFilePath,
     );
     const modified = useSyncExternalStore(
         SpaceFile.subscribe,
@@ -51,7 +60,7 @@ export function FileStatus() {
             <span
                 className="workspace-file-name"
                 role="status"
-                title={name}
+                title={path ?? name}
             >
                 {name}
             </span>

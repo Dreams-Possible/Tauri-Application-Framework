@@ -4,6 +4,7 @@ import { Work } from "../framework/work";
 import type { WorkDocument } from "../framework/work";
 import {
     documents,
+    type DocumentLocation,
     type OpenedDocument,
 } from "../platform";
 
@@ -33,6 +34,7 @@ async function create(name: string): Promise<WorkDocument<unknown>> {
         return {
             id,
             name,
+            path: null,
             data,
         };
     } catch (error) {
@@ -57,12 +59,12 @@ async function close(id: number): Promise<void> {
     }
 }
 
-// 取消选择时不更换文件，解析失败时释放新分配的文件编号。
-async function open() {
+// 两种打开方式共用解码流程，解析失败时释放新分配的文件编号。
+async function open(path: string | null): Promise<WorkDocument<unknown> | null> {
     started = true;
     let file: OpenedDocument | null;
     try {
-        file = await documents.open();
+        file = await documents.open(path);
     } catch (error) {
         log.error(
             "读取所选文件失败",
@@ -90,15 +92,16 @@ async function open() {
     return {
         id: file.id,
         name: file.name,
+        path: file.path,
         data,
     };
 }
 
-// 保存和另存为共用编码流程，用户取消选择位置时将 null 交给 Work。
+// 保存和另存为共用编码流程，将实际写入位置或取消结果交给 Work。
 async function save(
     file: WorkDocument<unknown>,
     saveAs: boolean,
-): Promise<string | null> {
+): Promise<DocumentLocation | null> {
     let bytes: number[];
     if (format) {
         try {

@@ -12,6 +12,14 @@ import type { Translate } from "./messages";
 
 const log = Log.forModule("fileActions");
 
+// 菜单、应用视图与键盘绑定共用同一份快捷键定义。
+export const fileShortcuts = {
+    create: "Ctrl+N",
+    open: "Ctrl+O",
+    save: "Ctrl+S",
+    saveAs: "Ctrl+Shift+S",
+};
+
 // 新建、打开和关闭文件时共用相同的保存选择。
 function resolveChanges(translate: Translate): ResolveChanges {
     // 在确认时使用当前文件名，关闭弹窗等同于取消。
@@ -103,11 +111,17 @@ export async function createFile(translate: Translate) {
     }
 }
 
-// 选择新文件前先处理原文件的修改。
-export async function openFile(translate: Translate) {
+// 选择文件与重开最近文件共用保存确认和错误提示。
+export async function openFile(
+    translate: Translate,
+    path: string | null = null,
+) {
     try {
         log.info("请求打开文件");
-        await Work.open(resolveChanges(translate));
+        await Work.open(
+            resolveChanges(translate),
+            path,
+        );
     } catch (error) {
         await reportFileError(
             error,

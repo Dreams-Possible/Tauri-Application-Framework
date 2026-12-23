@@ -2,24 +2,26 @@
 import { useSyncExternalStore } from "react";
 
 import { Log } from "../../base/log";
+import type { DocumentLocation } from "../../platform";
 
 const log = Log.forModule("work");
 
-// 记录文件编号、名称和内容，保存和关闭时用编号识别文件。
+// 新建文档首次保存前路径为空，保存和关闭时始终用编号识别文档。
 export interface WorkDocument<T> {
     readonly id: number;
     readonly name: string;
+    readonly path: string | null;
     readonly data: T;
 }
 
-// 新建时接收临时名称，保存成功返回实际文件名。取消选择文件或保存位置时返回 null。
+// 新建时接收临时名称，保存成功返回文件名和完整路径，取消选择时返回 null。
 export interface WorkRegistration<T> {
     create: (name: string) => Promise<WorkDocument<T>>;
-    open: () => Promise<WorkDocument<T> | null>;
+    open: (path: string | null) => Promise<WorkDocument<T> | null>;
     save: (
         document: WorkDocument<T>,
         saveAs: boolean,
-    ) => Promise<string | null>;
+    ) => Promise<DocumentLocation | null>;
     close: (id: number) => Promise<void>;
 }
 
@@ -57,7 +59,10 @@ interface FileActions {
         name: string,
         resolve: ResolveChanges,
     ) => Promise<boolean>;
-    open: (resolve: ResolveChanges) => Promise<boolean>;
+    open: (
+        resolve: ResolveChanges,
+        path: string | null,
+    ) => Promise<boolean>;
     save: (saveAs: boolean) => Promise<boolean>;
     close: (resolve: ResolveChanges) => Promise<boolean>;
 }
@@ -182,23 +187,24 @@ function register<T>(registration: WorkRegistration<T>) {
         }
     }
 
-    // 保存和另存为只更新文件名和修改标记，保留原编号及内容引用。
+    // 保存成功后一起更新文件名、路径和修改标记，保留原编号及内容引用。
     async function save(saveAs: boolean) {
         if (!current) {
             throw new WorkError("noFile");
         }
-        const name = await registration.save(
+        const location = await registration.save(
             current,
             saveAs,
         );
         // 首次保存也可能取消，此时保留现有文档和未保存的修改。
-        if (name === null) {
+        if (location === null) {
             log.info(`用户取消保存文档，ID=${current.id}`);
             return false;
         }
         publish({
             ...current,
-            name,
+            name: location.name,
+            path: location.path,
             modified: false,
         });
         log.info(`保存文档成功，ID=${current.id}`);
@@ -294,12 +300,15 @@ function register<T>(registration: WorkRegistration<T>) {
         );
     }
 
-    // 在切换保护通过后请求用户选择已有文件。
-    function open(resolve: ResolveChanges) {
+    // 用户选择的文件和指定路径的文件都经过同一套切换保护。
+    function open(
+        resolve: ResolveChanges,
+        path: string | null,
+    ) {
         return switchDocument(
             // 由已注册的文件服务读取所选文档。
             function openDocument() {
-                return registration.open();
+                return registration.open(path);
             },
             resolve,
         );
@@ -354,13 +363,19 @@ export const Work = {
             },
         );
     },
-    // 切换到用户选择的文档。
-    open(resolve: ResolveChanges) {
+    // 打开已有文档，省略路径时由文件服务请求用户选择。
+    open(
+        resolve: ResolveChanges,
+        path: string | null = null,
+    ) {
         return run(
             "打开文件",
             // 将保存决策传给已注册的文档打开操作。
             function openFile(files) {
-                return files.open(resolve);
+                return files.open(
+                    resolve,
+                    path,
+                );
             },
         );
     },

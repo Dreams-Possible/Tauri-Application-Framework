@@ -1,7 +1,6 @@
 // 业务模块注册前启动会话日志，捕获初始化和运行期间漏到窗口的异常。
-import { version } from "../package.json";
-
 import { Log } from "./base/log";
+import { getVersion } from "./base/version";
 
 // 应用启动和挂载共用一个日志来源。
 export const appLog = Log.forModule("app");
@@ -47,4 +46,4 @@ if (import.meta.hot) {
     });
 }
 
-appLog.info(`开始启动 ${document.title} v${version}`);
+appLog.info(`开始启动 ${document.title} v${getVersion()}`);

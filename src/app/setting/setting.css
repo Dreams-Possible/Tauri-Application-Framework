@@ -2,10 +2,10 @@
 .setting-view {
     max-width: 480px; /* 避免下拉框在宽大的前置窗口中过度拉伸。 */
     padding: 20px; /* 为设置内容保留统一的阅读边距。 */
-    display: grid; /* 将语言和主题组织为对齐的字段行。 */
+    display: grid; /* 将语言、主题和启动选项组织为对齐的字段行。 */
     grid-template-columns: 80px minmax(0, 1fr); /* 标签固定宽度，下拉框使用剩余空间。 */
     align-items: center; /* 让标签与下拉框垂直居中。 */
-    gap: 16px 12px; /* 分隔两个设置行及标签与控件。 */
+    gap: 16px 12px; /* 分隔设置行及标签与控件。 */
 }
 
 /* 下拉框沿用当前主题，不单独维护设置界面配色。 */
@@ -18,6 +18,19 @@
     color: var(--theme-color-text); /* 使用主题正文颜色显示选项。 */
     background: var(--theme-color-background); /* 使用主题工作区底色。 */
     font: inherit; /* 沿用工作区统一字体和字号。 */
+}
+
+/* 启动偏好沿用原生复选框，文字和控件共用点击区域。 */
+.setting-startup {
+    display: flex; /* 在同一行显示复选框与选项名称。 */
+    align-items: center; /* 让复选框与文字垂直居中。 */
+    gap: 8px; /* 留出复选框与文字间的阅读间距。 */
+    cursor: pointer; /* 提示文字也可切换选项。 */
+    accent-color: var(--theme-color-accent); /* 勾选颜色随当前主题切换。 */
+}
+
+.setting-startup input {
+    margin: 0; /* 取消原生控件的外边距，与上方下拉框左边缘对齐。 */
 }
 
 /* 数据管理窗口将目录操作栏与可滚动列表分开排列。 */
