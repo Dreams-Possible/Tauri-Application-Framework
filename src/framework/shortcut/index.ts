@@ -21,20 +21,35 @@ const bindings = new Map<
     RefObject<Binding>
 >();
 
+// 注册和按键分发共用同一范围。字母必须配合 Ctrl，F1 至 F12 可以单独使用。
+function isSupportedShortcut(key: string): boolean {
+    if (/^ctrl\+(shift\+)?[a-z]$/.test(key)) {
+        return true;
+    }
+    return /^(ctrl\+)?(shift\+)?f([1-9]|1[0-2])$/.test(key);
+}
+
 // 支持的组合键默认拦截，只有注册方的生效条件返回 false 时才保留原生行为。
 function handleKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) {
         return;
     }
-    if (!event.ctrlKey || event.altKey || event.metaKey || !/^[a-z]$/i.test(event.key)) {
+    // 保留 Alt+F4 等系统组合键。
+    if (event.altKey || event.metaKey) {
         return;
     }
 
-    let key = "ctrl+";
+    let key = "";
+    if (event.ctrlKey) {
+        key += "ctrl+";
+    }
     if (event.shiftKey) {
         key += "shift+";
     }
     key += event.key.toLowerCase();
+    if (!isSupportedShortcut(key)) {
+        return;
+    }
 
     const binding = bindings.get(key)?.current;
     if (!binding) {
@@ -82,12 +97,12 @@ export function useShortcut(
     callback: () => void,
     enabled?: (event: KeyboardEvent) => boolean,
 ): void {
-    if (!/^ctrl\+(shift\+)?[a-z]$/i.test(shortcut)) {
-        const message = `无效快捷键：${shortcut}，仅支持 Ctrl+字母 或 Ctrl+Shift+字母`;
+    const key = shortcut.toLowerCase();
+    if (!isSupportedShortcut(key)) {
+        const message = `无效快捷键：${shortcut}，仅支持 Ctrl+字母、Ctrl+Shift+字母，以及 F1 至 F12 和它们的 Ctrl、Shift 组合`;
         log.error(message);
         throw new Error(message);
     }
-    const key = shortcut.toLowerCase();
     const binding = useRef<Binding>({
         callback,
         enabled,

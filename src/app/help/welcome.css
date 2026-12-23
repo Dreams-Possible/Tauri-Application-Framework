@@ -1,5 +1,6 @@
 /* 以实际编辑区宽度布局，侧边栏拖动时欢迎页可独立切换列数。 */
 .help-welcome {
+    --welcome-spacing: 8px; /* 沿用启动按钮的留白，统一按钮内边距和相邻控件的间距。 */
     container-type: inline-size; /* 以欢迎页内容宽度为标题字号和分栏提供依据。 */
     box-sizing: border-box; /* 两侧留白计入内容的最大宽度。 */
     max-width: 960px; /* 限制大屏上的阅读跨度，让启动入口和最近文件靠近。 */
@@ -28,8 +29,9 @@
 
 .help-welcome h2 {
     margin: 0; /* 两栏标题以各自容器顶部为基线。 */
+    padding-block: var(--welcome-spacing); /* 与清空按钮上下留白一致，让两栏的首项对齐。 */
     font-size: 18px; /* 在应用标题和操作文字之间形成清晰的层级。 */
-    line-height: 28px; /* 与右侧的清空按钮共用同一行高度。 */
+    line-height: 1; /* 标题行高取自身字号，行外间距由上下内边距提供。 */
     font-weight: 600; /* 保持与应用名称一致的标题字重。 */
 }
 
@@ -38,7 +40,7 @@
     background: transparent; /* 默认使用编辑器底色。 */
     border: 0; /* 采用文字操作样式，消除原生按钮边框。 */
     border-radius: var(--workspace-small-radius); /* 和状态栏按钮共用悬停圆角。 */
-    padding: 0; /* 具体点击区域由各操作的间距控制。 */
+    padding: var(--welcome-spacing); /* 启动、重开、清空和移除操作的悬停底色均在内容四周留出相同空间。 */
     color: var(--theme-color-accent); /* 以主题强调色标识可以执行的操作。 */
     cursor: pointer; /* 提示标题下方的文字可点击。 */
 }
@@ -56,20 +58,22 @@
 .help-welcome li {
     display: flex; /* 将操作文字与对应的图标或控件排成一行。 */
     align-items: center; /* 对齐不同字号文字和图标的中心。 */
-    gap: 8px; /* 避免图标紧贴文件名或操作文字。 */
+    gap: var(--welcome-spacing); /* 图标与文字、最近文件与移除按钮采用相同的间隔。 */
 }
 
 .help-welcome .welcome-action {
-    padding: 8px; /* 图标和操作名称四周沿用两者之间的间距，保持悬停底色留白一致。 */
     font-size: 14px; /* 主要入口比工作区正文略醒目。 */
 }
 
-.welcome-action:first-of-type {
-    margin-top: 8px; /* 与最近文件的首行起始位置对齐。 */
+.welcome-action:first-of-type,
+.help-welcome ul,
+.welcome-empty {
+    margin: var(--welcome-spacing) 0 0; /* 启动按钮、最近列表及空状态与各自标题等距。 */
 }
 
 .welcome-clear {
     margin-left: auto; /* 将清空操作推到最近文件标题行的右侧。 */
+    line-height: 18px; /* 与相邻标题的文字行高一致，显示清空按钮时标题行不增高。 */
     white-space: nowrap; /* 清空操作的文字保持在一行。 */
 }
 
@@ -77,14 +81,12 @@
 .help-welcome ul {
     list-style: none; /* 文件名自身作为列表入口，无需额外项目符号。 */
     padding: 0; /* 列表与上方标题左对齐。 */
-    margin: 8px 0 0; /* 与启动区域采用一致的标题间距。 */
 }
 
 .help-welcome .welcome-reopen {
     flex: 1; /* 除移除按钮外整行均用于重新打开。 */
     min-width: 0; /* 文件名可收缩，避免长路径挤出移除按钮。 */
     font-size: 14px; /* 文件链接与启动操作使用相同字号。 */
-    padding-block: 5px; /* 两条记录之间保留一行次要文字的留白。 */
     text-align: start; /* 名称和目录都从标题一侧开始。 */
 }
 
@@ -108,15 +110,14 @@
 .help-welcome .welcome-remove {
     display: grid; /* 将移除图标居中于按钮内。 */
     place-items: center; /* 图标在两个方向上居中。 */
-    width: 24px; /* 与菜单项高度一致，便于定位单条记录。 */
-    height: 24px; /* 使用方形点击区域。 */
     color: var(--theme-color-text-muted); /* 降低移除操作的视觉权重。 */
 }
 
 .welcome-empty {
     display: flex; /* 空列表图标置于提示文字左侧。 */
     align-items: center; /* 对齐历史图标与文字中心。 */
-    gap: 8px; /* 和左侧操作图标保持相同间距。 */
+    gap: var(--welcome-spacing); /* 和左侧操作图标保持相同间距。 */
+    padding: var(--welcome-spacing); /* 空状态图标与有记录时的文件名从同一位置开始。 */
     line-height: 1.6; /* 窄屏换行后保持提示易读。 */
 }
 
