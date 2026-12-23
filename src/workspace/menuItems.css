@@ -1,0 +1,43 @@
+/* 三种弹出菜单共用命令列表的尺寸与配色。 */
+.workspace-menu {
+    box-sizing: border-box; /* 将边框计入菜单宽度。 */
+    min-width: min(160px, 100vw); /* 沿用 VS Code .monaco-menu 的最小宽度，极窄窗口内以窗口宽度为限。 */
+    padding: var(--workspace-margin); /* 合并 menu.ts 中列表上下留白和选项左右外边距，四边各留 4px。 */
+    display: flex; /* 将注册选项排列为纵向按钮列表。 */
+    flex-direction: column; /* 按注册数组顺序从上到下显示选项。 */
+    border: var(--workspace-card-border) solid var(--theme-color-menu-border); /* 使用主题菜单边框区分浮层与下方内容。 */
+    border-radius: var(--workspace-card-radius); /* 沿用前置窗口和工作区卡片圆角。 */
+    background: var(--theme-color-menu); /* 使用当前主题的弹出菜单底色。 */
+    box-shadow: 0 4px 16px rgb(0 0 0 / 20%); /* 通过轻量阴影体现菜单纯浮动层级。 */
+}
+
+/* 菜单文字和交互由工作区统一提供。 */
+.workspace-menu-item {
+    height: 24px; /* 取 VS Code menu.ts 中纵向菜单 .action-menu-item 的单行点击高度。 */
+    padding: 0 2em; /* 沿用 menu.ts 中 .action-label 的两侧留白，文字缩进随字号调整。 */
+    white-space: nowrap; /* 与 menu.ts 的 .monaco-action-bar 一致，防止命令换行挤出固定行高。 */
+    border: 0; /* 去掉原生按钮边框。 */
+    border-radius: 6px; /* 取 VS Code menu.ts 的 cornerRadius.medium，让高亮轮廓小于菜单外框圆角。 */
+    color: var(--theme-color-menu-text); /* 菜单命令在普通和悬停状态使用相同的主题文字色。 */
+    background: transparent; /* 未悬停时融入菜单底色。 */
+    font: inherit; /* 菜单文字沿用工作区统一字号。 */
+    text-align: left; /* 选项文本统一左对齐。 */
+    cursor: pointer; /* 提示选项可以执行操作。 */
+}
+
+/* 标题栏和右键菜单可显示两列，底部活动菜单仍为单列。 */
+.workspace-menu-command {
+    display: flex; /* 让命令和辅助文字共享整行按钮的点击区域。 */
+    align-items: center; /* 将两列文字居中对齐到菜单的 24px 行高。 */
+    gap: 2em; /* 两列之间至少保留与菜单单侧缩进相同的空隙。 */
+}
+
+.workspace-menu-auxiliary {
+    margin-left: auto; /* 将每一行的右侧提示推到相同的菜单内边缘。 */
+    color: var(--theme-color-text-muted); /* 使用明暗主题的次要文字颜色区分提示与命令。 */
+}
+
+.workspace-menu-item:hover,
+.workspace-menu-item:focus-visible {
+    background: var(--theme-color-menu-hover); /* 鼠标和键盘选中的命令使用同一菜单高亮色。 */
+}

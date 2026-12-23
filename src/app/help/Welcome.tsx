@@ -11,7 +11,6 @@ import { useI18n } from "../../framework/i18n";
 import {
     createFile,
     type DocumentLocation,
-    fileShortcuts,
     openFile,
     RecentFiles,
 } from "../../workspace";
@@ -126,7 +125,6 @@ export function Welcome() {
                             aria-hidden={true}
                         />
                         {translate("help.welcome.create")}
-                        <kbd>{fileShortcuts.create}</kbd>
                     </button>
                     <button
                         type="button"
@@ -138,7 +136,6 @@ export function Welcome() {
                             aria-hidden={true}
                         />
                         {translate("help.welcome.open")}
-                        <kbd>{fileShortcuts.open}</kbd>
                     </button>
                 </section>
                 <section>

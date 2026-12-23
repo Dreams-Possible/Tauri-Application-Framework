@@ -12,26 +12,20 @@ import {
 } from "lucide-react";
 
 import { Log } from "../base/log";
-import { Dialog } from "../framework/dialog";
 import { useI18n } from "../framework/i18n";
 
-import type { Translate } from "./messages";
+import {
+    type MenuItem,
+    MenuItems,
+} from "./MenuItems";
 import {
     closeWindow,
     minimizeWindow,
     toggleMaximizeWindow,
 } from "./windowActions";
+import "./titleBar.css";
 
 const log = Log.forModule("titleBar");
-
-// 菜单项按注册顺序显示，点击后执行对应操作。
-interface MenuItem {
-    content: string;
-    // 辅助文字仅用于展示，可以是快捷键或其他翻译键。
-    auxiliaryText?: string;
-    // 点击时传入当前语言的翻译函数，业务回调须根据最新状态判断能否执行。
-    onClick: (translate: Translate) => void | Promise<void>;
-}
 
 // 标题和选项内容使用翻译键，未注册翻译时显示原文。
 export interface MenuRegistration {
@@ -67,7 +61,7 @@ export function registerMenu(menu: MenuRegistration): void {
     log.info(`注册菜单：${menu.title}，共 ${menu.items.length} 项`);
 }
 
-// 按注册顺序渲染菜单，负责展开、收起和执行选中的命令。
+// 按注册顺序渲染标题，控制菜单的展开和收起。
 function MenuBar() {
     const { translate } = useI18n();
     const [
@@ -75,10 +69,15 @@ function MenuBar() {
         setActiveMenu,
     ] = useState<string | null>(null);
 
+    // 选中命令或离开菜单栏时收起当前标题下的选项。
+    function closeMenu() {
+        setActiveMenu(null);
+    }
+
     // 焦点离开整个菜单栏时收起选项，允许在标题和命令间移动焦点。
     function handleBlur(event: FocusEvent<HTMLElement>) {
         if (!event.currentTarget.contains(event.relatedTarget)) {
-            setActiveMenu(null);
+            closeMenu();
         }
     }
 
@@ -86,66 +85,8 @@ function MenuBar() {
     function handleKeyDown(event: KeyboardEvent<HTMLElement>) {
         if (event.key === "Escape" && activeMenu !== null) {
             event.currentTarget.querySelector<HTMLButtonElement>('[aria-expanded="true"]')?.focus();
-            setActiveMenu(null);
+            closeMenu();
         }
-    }
-
-    // 先收起菜单，再执行命令，避免弹出文件对话框后菜单仍停留在屏幕上。
-    function renderItem(
-        item: MenuItem,
-        index: number,
-    ) {
-        // 各菜单自行处理业务错误，此处只接收未处理的命令异常。
-        async function handleClick() {
-            setActiveMenu(null);
-            // 命令可能弹出确认框或被用户取消，业务结果由实际操作方记录。
-            log.info(`触发菜单命令：${item.content}`);
-            try {
-                await item.onClick(translate);
-            } catch (error) {
-                const action = translate(item.content);
-                const title = translate("workspace.menu.failed").replace(
-                    "{action}",
-                    // 菜单文字中可能包含替换字符串的特殊字符。
-                    function insertAction() {
-                        return action;
-                    },
-                );
-                log.error(
-                    `执行菜单命令失败：${item.content}`,
-                    error,
-                );
-                try {
-                    await Dialog.error(`${title}\n${String(error)}`);
-                } catch (dialogError) {
-                    log.error(
-                        `显示菜单错误提示失败：${item.content}`,
-                        dialogError,
-                    );
-                }
-            }
-        }
-
-        let auxiliaryText: ReactNode = null;
-        if (item.auxiliaryText) {
-            auxiliaryText = (
-                <span className="workspace-menu-auxiliary">
-                    {translate(item.auxiliaryText)}
-                </span>
-            );
-        }
-
-        return (
-            <button
-                key={index}
-                type="button"
-                className="workspace-menu-item"
-                onClick={handleClick}
-            >
-                <span>{translate(item.content)}</span>
-                {auxiliaryText}
-            </button>
-        );
     }
 
     // 标题下方只显示当前展开的命令列表。
@@ -155,7 +96,7 @@ function MenuBar() {
         // 再次点击同一标题时收起菜单。
         function handleClick() {
             if (expanded) {
-                setActiveMenu(null);
+                closeMenu();
                 return;
             }
             setActiveMenu(menu.title);
@@ -171,8 +112,15 @@ function MenuBar() {
         let options: ReactNode = null;
         if (expanded) {
             options = (
-                <div className="workspace-title-options">
-                    {menu.items.map(renderItem)}
+                <div
+                    className="workspace-menu workspace-title-options"
+                    role="menu"
+                    aria-label={translate(menu.title)}
+                >
+                    <MenuItems
+                        items={menu.items}
+                        onClose={closeMenu}
+                    />
                 </div>
             );
         }

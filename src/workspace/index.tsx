@@ -13,6 +13,7 @@ import { Log } from "../base/log";
 import { useI18n } from "../framework/i18n";
 import { useShortcut } from "../framework/shortcut";
 
+import { ContextMenuView } from "./ContextMenuView";
 import {
     Editor,
     getEditorView,
@@ -40,6 +41,8 @@ import "./workspace.css";
 const log = Log.forModule("workspace");
 
 export type { DocumentLocation } from "../platform";
+export { ContextMenu } from "./contextMenu";
+export type { MenuItem } from "./MenuItems";
 export {
     initializeWorkspace,
     WorkspaceConfig,
@@ -305,7 +308,7 @@ function FrontWindowLayer() {
     );
 }
 
-// 组合活动栏、侧边面板、编辑区、状态栏和前置窗口。
+// 组合活动栏、侧边面板、编辑区、状态栏、前置窗口和右键菜单。
 export function Workspace() {
     const { translate } = useI18n();
     useWindowCloseGuard();
@@ -435,7 +438,7 @@ export function Workspace() {
                     onClick={closeBottomActivityMenu}
                 />
                 <div
-                    className="workspace-bottom-activity-menu"
+                    className="workspace-menu workspace-bottom-activity-menu"
                     role="menu"
                     aria-label={translate(openBottomActivityMenu.id)}
                 >
@@ -585,6 +588,7 @@ export function Workspace() {
                 })}
             </footer>
             <FrontWindowLayer />
+            <ContextMenuView />
         </div>
     );
 }

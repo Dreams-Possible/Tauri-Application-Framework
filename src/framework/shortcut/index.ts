@@ -21,7 +21,7 @@ const bindings = new Map<
     RefObject<Binding>
 >();
 
-// 仅拦截满足条件的快捷键，输入法和已处理的事件继续交给原控件。
+// 支持的组合键默认拦截，只有注册方的生效条件返回 false 时才保留原生行为。
 function handleKeyDown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) {
         return;
@@ -38,6 +38,7 @@ function handleKeyDown(event: KeyboardEvent): void {
 
     const binding = bindings.get(key)?.current;
     if (!binding) {
+        event.preventDefault();
         return;
     }
     try {

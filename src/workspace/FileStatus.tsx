@@ -7,6 +7,7 @@ import {
 import { useI18n } from "../framework/i18n";
 
 import { SpaceFile } from "./spaceFile";
+import "./fileStatus.css";
 
 // 只读取用于显示的文件名，未打开文件时由界面提供提示。
 function readFileName() {

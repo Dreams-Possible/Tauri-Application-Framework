@@ -1,4 +1,4 @@
-// 业务模块注册前启动会话日志，捕获初始化和运行期间漏到窗口的异常。
+// 业务模块注册前启动会话日志，监听全局异常和右键菜单事件。
 import { Log } from "./base/log";
 import { getVersion } from "./base/version";
 
@@ -23,6 +23,11 @@ function handleRejection(event: PromiseRejectionEvent) {
     );
 }
 
+// 业务组件可以自行处理右键，事件冒泡到窗口时只取消浏览器默认菜单。
+function handleContextMenu(event: MouseEvent): void {
+    event.preventDefault();
+}
+
 window.addEventListener(
     "error",
     handleError,
@@ -31,8 +36,12 @@ window.addEventListener(
     "unhandledrejection",
     handleRejection,
 );
+window.addEventListener(
+    "contextmenu",
+    handleContextMenu,
+);
 
-// 开发时热更新入口模块，避免同一个异常被旧监听器重复处理。
+// 开发时热更新入口模块，移除旧的窗口监听器，避免重复处理事件。
 if (import.meta.hot) {
     import.meta.hot.dispose(function removeListeners() {
         window.removeEventListener(
@@ -42,6 +51,10 @@ if (import.meta.hot) {
         window.removeEventListener(
             "unhandledrejection",
             handleRejection,
+        );
+        window.removeEventListener(
+            "contextmenu",
+            handleContextMenu,
         );
     });
 }

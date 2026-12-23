@@ -16,13 +16,13 @@
 
 .welcome-columns {
     display: grid; /* 让启动与最近打开两组标题对齐。 */
-    grid-template-columns: minmax(162px, 2fr) minmax(0, 3fr); /* 左侧保留图标、名称和快捷键所需空间，其余优先给路径。 */
+    grid-template-columns: 2fr minmax(0, 3fr); /* 左侧显示图标和操作名称，右侧给较长的文件路径留出更多空间。 */
     gap: clamp(24px, 8cqi, 72px); /* 随可用宽度调整两组之间的间隔。 */
 }
 
 @container (width < 420px) {
     .welcome-columns {
-        grid-template-columns: minmax(0, 1fr); /* 并排放不下快捷键和文件名时改成上下两组。 */
+        grid-template-columns: minmax(0, 1fr); /* 窄窗口改成上下两组，让最近文件使用整行宽度。 */
     }
 }
 
@@ -59,9 +59,8 @@
     gap: 8px; /* 避免图标紧贴文件名或操作文字。 */
 }
 
-.welcome-action {
-    width: 100%; /* 同列的两组快捷键靠右对齐。 */
-    min-height: 34px; /* 增大新建和打开两项的鼠标命中区域。 */
+.help-welcome .welcome-action {
+    padding: 8px; /* 图标和操作名称四周沿用两者之间的间距，保持悬停底色留白一致。 */
     font-size: 14px; /* 主要入口比工作区正文略醒目。 */
 }
 
@@ -69,16 +68,9 @@
     margin-top: 8px; /* 与最近文件的首行起始位置对齐。 */
 }
 
-.welcome-action kbd,
 .welcome-clear {
-    margin-left: auto; /* 在右侧对齐快捷键和清空操作。 */
-    white-space: nowrap; /* 保持组合键及短命令完整。 */
-}
-
-.welcome-action kbd {
-    font-family: inherit; /* 与菜单快捷键使用相同的界面字体。 */
-    font-size: 12px; /* 使用较小字号区分快捷键和操作名称。 */
-    color: var(--theme-color-text-muted); /* 与菜单辅助文字使用相同颜色。 */
+    margin-left: auto; /* 将清空操作推到最近文件标题行的右侧。 */
+    white-space: nowrap; /* 清空操作的文字保持在一行。 */
 }
 
 /* 长文件名和目录各占一行，移除按钮保持可用。 */

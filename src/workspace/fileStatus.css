@@ -1,0 +1,10 @@
+/* 文件名按剩余宽度显示，给后续的业务状态留出空间。 */
+.workspace-status-item:has(> .workspace-file-name) {
+    min-width: 0; /* 允许文件状态缩至完整文件名的宽度以下。 */
+}
+
+.workspace-file-name {
+    white-space: nowrap; /* 文件名中的空格不触发换行，保持状态栏单行显示。 */
+    overflow: hidden; /* 只裁剪名称，保留右侧的修改标记。 */
+    text-overflow: ellipsis; /* 用省略号提示可以悬停查看完整文件名。 */
+}

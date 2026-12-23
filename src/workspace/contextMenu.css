@@ -1,0 +1,18 @@
+/* 右键菜单的坐标来自窗口，尺寸超过窗口时仅在菜单内滚动。 */
+.workspace-context-menu {
+    position: fixed; /* 与右键事件的窗口坐标一致，不叠加编辑器滚动距离。 */
+    z-index: 102; /* 显示在前置窗口和第 101 层标题栏下拉菜单之上。 */
+    width: max-content; /* 先按最长命令和辅助文字计算菜单宽度。 */
+    max-width: 100vw; /* 长命令不能将浮层撑出窗口。 */
+    max-height: 100vh; /* 选项过多时仍能看到完整菜单边框。 */
+    overflow: auto; /* 窗口容纳不下的命令可以滚动访问。 */
+}
+
+.workspace-context-menu .workspace-menu-item {
+    flex-shrink: 0; /* 选项较多时保持单行点击高度。 */
+}
+
+.workspace-context-menu .workspace-menu-item:focus-visible {
+    outline: 1px solid var(--theme-color-accent); /* 使用与欢迎页按钮相同的主题焦点线，避免深色菜单上出现黑色外框。 */
+    outline-offset: -1px; /* 将焦点线收进当前选项，避免压住相邻命令。 */
+}

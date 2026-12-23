@@ -1,0 +1,85 @@
+/* 左侧放置应用图标和菜单，中间留给窗口拖动，右侧放置窗口控制按钮。 */
+.workspace-title-bar {
+    margin-inline: calc(-1 * var(--workspace-margin)); /* 抵消工作区两侧留白，让拖动区和关闭按钮贴到窗口边缘。 */
+    display: flex; /* 将窗口拖动区域和控制按钮横向排列 */
+    grid-column: 1 / -1; /* 让标题栏横跨整个工作区顶部 */
+    user-select: none; /* 拖动窗口时避免意外选择界面文本 */
+}
+
+/* 对齐 VS Code titlebarpart.css 中的 window-appicon。 */
+.workspace-app-icon {
+    flex: 0 0 35px; /* 固定图标槽宽度，替换图标时不移动菜单。 */
+    display: grid; /* 让图标在固定槽内居中。 */
+    place-items: center; /* 对齐 window-appicon 的背景中心。 */
+}
+
+.workspace-app-icon > :first-child {
+    width: 16px; /* 取 window-appicon 的 background-size。 */
+    height: 16px; /* 保持应用图标的方形显示区域。 */
+}
+
+.workspace-menubar {
+    display: flex; /* 按注册顺序横排标题。 */
+}
+
+.workspace-title-menu {
+    position: relative; /* 下拉列表以各自的标题为定位基准。 */
+    display: flex; /* 让菜单标题在标题栏内垂直居中。 */
+    align-items: center; /* 上下保留相同空间。 */
+}
+
+.workspace-title-menu > button {
+    border: 0; /* 去掉系统按钮外框，悬停时才突出显示。 */
+    padding: 0 8px; /* VS Code menubar.css 中 menubar-menu-title 的水平留白。 */
+    border-radius: 5px; /* 沿用 menubar-menu-title 的高亮圆角。 */
+    line-height: 24px; /* 与 menu.ts 中单条命令的点击高度一致。 */
+    background: transparent; /* 默认与窗口底色融为一体。 */
+    color: var(--theme-color-text-muted); /* 沿用非活动窗口按钮文字色。 */
+    white-space: nowrap; /* 标题和助记字母保持在一行。 */
+}
+
+.workspace-title-menu > button:hover,
+.workspace-title-menu > button[aria-expanded="true"] {
+    color: var(--theme-color-text); /* 提升当前标题的文字对比度。 */
+    background: var(--theme-color-status-hover); /* 和工作区边缘的状态按钮使用相同悬停色。 */
+}
+
+.workspace-title-options {
+    position: absolute; /* 以当前菜单标题为基准展开选项。 */
+    top: 100%; /* 在标题栏下方展开，不挤压工作区。 */
+    left: 0; /* 与对应标题的左边缘对齐。 */
+    z-index: 101; /* 保持在前置窗口遮罩的 100 层上方。 */
+}
+
+/* 空白拖动区占满菜单与窗口控制按钮之间的剩余空间。 */
+.workspace-title-drag {
+    flex: 1; /* 让可拖动区域占满标题栏剩余宽度 */
+}
+
+/* 让三个按钮随标题栏撑满整行，悬停背景下方不留空白。 */
+.workspace-window-controls {
+    display: flex; /* 横向排列最小化、最大化和关闭按钮 */
+}
+
+/* 普通窗口按钮使用透明底色，悬停时再显示操作反馈。 */
+.workspace-window-control {
+    display: flex; /* 让 Lucide 图标参与按钮内布局 */
+    align-items: center; /* 将窗口图标垂直居中 */
+    justify-content: center; /* 将窗口图标水平居中 */
+    width: 45px; /* 沿用老项目窗口按钮的点击宽度 */
+    padding: 0; /* 移除默认内边距以保持按钮尺寸准确 */
+    border: 0; /* 移除浏览器默认按钮边框 */
+    color: var(--theme-color-text); /* 使用主题正文色绘制细线图标 */
+    background: transparent; /* 未悬停时融入标题栏背景 */
+}
+
+/* 普通窗口按钮悬停时使用与活动入口一致的轻量反馈。 */
+.workspace-window-control:hover {
+    background: var(--theme-color-activity-active); /* 使用主题悬停底色突出按钮范围 */
+}
+
+/* 关闭按钮悬停时使用独立的红色警示效果。 */
+.workspace-window-close:hover {
+    color: var(--theme-color-close-foreground); /* 在红色背景上使用高对比度图标 */
+    background: var(--theme-color-close-hover); /* 使用主题关闭色突出危险操作 */
+}
