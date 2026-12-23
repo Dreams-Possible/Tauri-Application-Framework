@@ -242,14 +242,25 @@ function EditorArea() {
         );
     }
 
+    // 按编辑器编号保留各自的视图，切换时禁用非活动视图的交互，关闭标签才卸载。
+    function renderEditorView(id: string) {
+        return (
+            <section
+                key={id}
+                className="workspace-editor-view"
+                inert={id !== activeEditorId}
+            >
+                {getEditorView(id)}
+            </section>
+        );
+    }
+
     return (
         <main className="workspace-editor-area">
             <div className="workspace-editor-tabs">
                 {openEditorIds.map(renderTab)}
             </div>
-            <section className="workspace-editor-view">
-                {getEditorView(activeEditorId)}
-            </section>
+            {openEditorIds.map(renderEditorView)}
         </main>
     );
 }

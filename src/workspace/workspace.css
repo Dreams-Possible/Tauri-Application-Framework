@@ -340,9 +340,15 @@
     cursor: pointer; /* 提示点击此处会关闭标签。 */
 }
 
-/* 当前编辑器视图占据标签下方的全部可用空间。 */
+/* 所有已打开的编辑器共用标签下方的区域，各自保留滚动位置。 */
 .workspace-editor-view {
+    grid-area: 2 / 1; /* 视图叠放在第二行第一列，切换标签时不互相挤占空间。 */
     overflow: auto; /* 业务内容过大时仅在视图内部滚动。 */
+}
+
+.workspace-editor-view[inert] {
+    visibility: hidden; /* 隐藏非活动视图并保留布局尺寸，避免画布容器缩为零。 */
+    opacity: 0; /* 整层隐藏，防止画布中显式设置 visibility: visible 的子元素透出。 */
 }
 
 /* 状态栏按注册顺序显示简短的当前语言文本。 */
