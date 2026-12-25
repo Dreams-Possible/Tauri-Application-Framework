@@ -6,8 +6,8 @@ import type {
     ReactNode,
 } from "react";
 import {
+    Maximize,
     Minus,
-    Square,
     X,
 } from "lucide-react";
 
@@ -206,7 +206,7 @@ export function TitleBar() {
                     title={translate("workspace.maximize")}
                     onClick={handleToggleMaximize}
                 >
-                    <Square
+                    <Maximize
                         size={16}
                         strokeWidth={1}
                         aria-hidden={true}
