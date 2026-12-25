@@ -1,0 +1,110 @@
+/* 编辑器区域将标签和当前视图组织为上下两行。 */
+.workspace-editor-area {
+    margin-left: var(--workspace-margin); /* 参考 floatingPanels.css 的编辑区左侧间距，给拖动条留出空间。 */
+    overflow: hidden; /* 标签背景和内容都裁剪在编辑区圆角内。 */
+    background: var(--theme-color-background); /* 编辑区使用主题工作区底色。 */
+    box-sizing: border-box; /* 将浮动卡片边框计入 Allotment 分配的尺寸。 */
+    border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 参考 VS Code floatingPanels.css 的卡片轮廓。 */
+    border-radius: var(--workspace-card-radius); /* 外框与侧栏使用同一圆角，内侧标签由外框裁剪。 */
+    display: grid; /* 标签行按内容定高，剩余高度全部交给当前编辑器。 */
+    grid-template-rows: auto minmax(0, 1fr); /* 没有打开的编辑器时不占用标签行。 */
+    height: 100%; /* 编辑区随分栏铺满高度，使外框底部与侧栏齐平。 */
+}
+
+/* 标签区按打开顺序横向排列编辑器。 */
+.workspace-editor-tabs:not(:empty) {
+    --tab-radius: calc(6px + var(--workspace-card-border)); /* VS Code modernUI/browser/media/connectedEditorTabs.css 的标签上角和底部反向圆角，取 baseSizes.ts 的 medium 加描边。 */
+    height: calc(24px + 2 * var(--workspace-margin) - var(--workspace-card-border)); /* connectedEditorTabs.css 浮动行高，顶部边框由外框绘制。 */
+    padding-right: 8px; /* 仅在末尾保留 tabs.css 的 size80，首个标签按 connectedEditorTabs.css 贴齐编辑区左边缘。 */
+    overflow-y: hidden; /* 标签行只允许横向滚动。 */
+    scrollbar-width: none; /* 横向滚动条不挤占标签行高度。 */
+    display: flex; /* 让所有标签保持在同一行，超宽时横向浏览。 */
+    overflow-x: auto; /* 标签过多时允许横向滚动。 */
+    background: var(--theme-color-tab-strip); /* 连体标签的底板。 */
+    box-shadow: inset 0 calc(-1 * var(--workspace-card-border)) var(--theme-color-border); /* 选中标签覆盖下方分隔线。 */
+}
+
+/* 每个标签包含编辑器名称和独立的关闭按钮。 */
+.workspace-editor-tab {
+    padding-right: var(--workspace-margin); /* connectedEditorTabs.css 的 28px 操作区扣除 20px 按钮后，两侧各留 4px。 */
+    display: flex; /* 让标题和关闭按钮并排，各自响应点击。 */
+    align-items: center; /* 垂直对齐标签内的两个按钮。 */
+    flex-shrink: 0; /* 避免标签被压缩到无法阅读。 */
+    color: var(--theme-color-text-muted); /* 非当前标签使用次要文字颜色。 */
+}
+
+/* 当前标签使用主要文字颜色标识正在显示的编辑器。 */
+.workspace-editor-tab[data-active="true"] {
+    position: relative; /* 底部两端的反向圆角跟随当前标签。 */
+    border-inline: var(--workspace-card-border) solid var(--theme-color-border); /* 只描绘当前标签左右轮廓，顶部沿用编辑区外框，底部与内容连通。 */
+    margin-inline: calc(-1 * var(--workspace-card-border)); /* 切换标签时文字位置不变。 */
+    border-radius: var(--tab-radius) var(--tab-radius) 0 0; /* 上角沿用连体标签半径，下角留给两侧反向弧线衔接。 */
+    color: var(--theme-color-text); /* 当前标签使用正文色，与其他标签的次要文字色区分。 */
+    background: var(--theme-color-background); /* 让当前标签与编辑器视图衔接。 */
+}
+
+/* 参考 connectedEditorTabs.css 的 .tab:first-child.active，左侧轮廓由编辑器外框绘制。 */
+.workspace-editor-tab[data-active="true"]:first-child {
+    border-top-left-radius: 0; /* 让选中底色铺到外框圆角内侧，避免两层圆角之间露出标签栏底色。 */
+}
+
+/* 参考 connectedEditorTabs.css 的肩部曲线，让标签两侧的描边平滑接入编辑区。 */
+.workspace-editor-tab[data-active="true"]:not(:first-child)::before,
+.workspace-editor-tab[data-active="true"]::after {
+    content: ""; /* 生成两侧弧线的绘图区域，不向标签标题添加文字。 */
+    position: absolute; /* 弧线画在标签外侧，不占用相邻标签的排列空间。 */
+    bottom: 0; /* 弧线底边与标签栏分隔线对齐。 */
+    width: var(--tab-radius); /* 每侧向外延伸一个半径，刚好容纳四分之一圆。 */
+    height: var(--tab-radius); /* 高度与宽度相同，使弧线与上角保持相同曲率。 */
+    pointer-events: none; /* 弧线覆盖相邻标签时，点击仍交给下方按钮。 */
+    background: radial-gradient(circle at top left, transparent calc(var(--tab-radius) - var(--workspace-card-border)), var(--theme-color-border) 0 var(--tab-radius), var(--theme-color-background) 0); /* 圆内透明以露出标签栏，半径末端用一条边框色圆弧过渡到编辑区底色。 */
+}
+
+.workspace-editor-tab[data-active="true"]:not(:first-child)::before {
+    right: 100%; /* 左侧弧线紧贴标签左边缘，延伸到相邻标签下方。 */
+}
+
+.workspace-editor-tab[data-active="true"]::after {
+    left: 100%; /* 右侧弧线从当前标签右边缘开始。 */
+    transform: scaleX(-1); /* 水平镜像左侧弧线，让右侧沿相反方向接入分隔线。 */
+}
+
+/* 标签名称按钮负责切换当前编辑器。 */
+.workspace-editor-select {
+    font: inherit; /* 覆盖浏览器按钮的默认字体，让标签标题沿用工作区字体和字号。 */
+    padding: 0 var(--workspace-margin) 0 6px; /* modernUI/browser/media/tabs.css 的 size60 左缩进，右侧留出关闭按钮间距。 */
+    height: 100%; /* 标题的整个高度都能点击，避免只能点中文字。 */
+    border: 0; /* 标题与关闭按钮共用标签轮廓，去掉原生标题按钮边框。 */
+    color: inherit; /* 跟随标签的普通或选中状态。 */
+    background: transparent; /* 透出标签底色。 */
+    cursor: pointer; /* 提示点击标题可以切换编辑器。 */
+}
+
+/* 关闭按钮只移除所在标签对应的编辑器。 */
+.workspace-editor-close {
+    padding: 2px; /* VS Code modernUI/browser/media/tabs.css 为关闭图标两侧预留的点击空间。 */
+    font: 16px/1 sans-serif; /* VS Code modernUI/browser/media/tabs.css 的关闭图标尺寸。 */
+    width: 20px; /* 16px 图标加两侧各 2px 的点击空间。 */
+    border-radius: var(--workspace-small-radius); /* 悬停时的底色沿用活动按钮的小圆角。 */
+    border: 0; /* 去掉原生关闭按钮外框，避免挤占图标空间。 */
+    color: inherit; /* 跟随标签的文字颜色。 */
+    background: transparent; /* 透出标签底色。 */
+    cursor: pointer; /* 提示点击此处会关闭标签。 */
+}
+
+/* 标签关闭按钮沿用工作区活动按钮的悬停反馈。 */
+.workspace-editor-close:hover {
+    color: var(--theme-color-text); /* 悬停时让关闭图标与当前标签文字同色。 */
+    background: var(--theme-color-activity-active); /* 沿用活动按钮的悬停底色，标出关闭区域。 */
+}
+
+/* 所有已打开的编辑器共用标签下方的区域，各自保留滚动位置。 */
+.workspace-editor-view {
+    grid-area: 2 / 1; /* 视图叠放在第二行第一列，切换标签时不互相挤占空间。 */
+    overflow: auto; /* 业务内容过大时仅在视图内部滚动。 */
+}
+
+.workspace-editor-view[inert] {
+    visibility: hidden; /* 隐藏非活动视图并保留布局尺寸，避免画布容器缩为零。 */
+    opacity: 0; /* 整层隐藏，防止画布中显式设置 visibility: visible 的子元素透出。 */
+}

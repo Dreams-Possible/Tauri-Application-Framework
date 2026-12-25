@@ -1,0 +1,37 @@
+/* 状态栏按注册顺序显示简短的当前语言文本。 */
+.workspace-status-bar {
+    display: flex; /* 让状态条目按注册顺序排成一行。 */
+    grid-column: 1 / -1; /* 让状态栏横跨整个工作区底部。 */
+    column-gap: calc(2 * 3px); /* VS Code statusbarpart.css 中相邻条目各留 3px 外边距，其余留白归入点击区域。 */
+    padding: var(--workspace-margin) calc(12px - var(--workspace-margin)); /* 将浮动面板下方的留白并入状态栏，使按钮上下各留 4px，左右扣除工作区已有的留白。 */
+    overflow: hidden; /* 避免状态文本改变工作区整体尺寸。 */
+    color: var(--theme-color-text-muted); /* 状态信息使用次要文字颜色。 */
+    font-size: 12px; /* 取 VS Code statusbarpart.css 的状态栏字号。 */
+}
+
+/* 状态条目由工作区统一控制排列，内部内容仍由注册程序提供。 */
+.workspace-status-item {
+    display: inline-flex; /* 让程序提供的图标和文字水平排列 */
+    align-items: center; /* 垂直居中状态条目的内部内容 */
+    gap: 4px; /* 分隔状态内容中的图标和文字 */
+    padding: 0 5px; /* 取 VS Code statusbarpart.css 的标签内边距，左右留白也能响应点击。 */
+    color: inherit; /* 沿用状态栏的次要文字颜色 */
+}
+
+/* 首项紧靠左侧边缘，按 VS Code modernUI/browser/media/statusBar.css 的 first-visible-item 加宽两侧留白。 */
+.workspace-status-item:first-child {
+    padding-inline: 6px; /* 取 size60，为首个图标或文字两侧留出对称的空间。 */
+}
+
+/* 只有可点击状态才使用按钮交互和悬停反馈。 */
+button.workspace-status-item {
+    border-radius: var(--workspace-small-radius); /* VS Code modernUI 的 statusBar.css 使用 cornerRadius.small 裁切悬停底色。 */
+    border: 0; /* 移除浏览器默认按钮边框 */
+    background: transparent; /* 未悬停时融入状态栏 */
+    font: inherit; /* 沿用状态栏统一字号 */
+    cursor: pointer; /* 表明该状态条目可以执行操作 */
+}
+
+button.workspace-status-item:hover {
+    background: var(--theme-color-status-hover); /* 只突出鼠标下的状态按钮，普通文本保持透明。 */
+}

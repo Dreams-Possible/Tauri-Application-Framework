@@ -3,8 +3,8 @@ import { Settings } from "lucide-react";
 
 import { registerTranslations } from "../../framework/i18n";
 import {
+    Activity,
     FrontWindow,
-    registerBottomActivity,
 } from "../../workspace";
 
 import { DataManagementView } from "./data-management";
@@ -87,7 +87,7 @@ function openLogViewer(): void {
 }
 
 // 在底部活动栏注册设置入口，分别提供设置、数据管理和日志查看操作。
-registerBottomActivity({
+Activity.registerBottomMenu({
     id: "setting",
     icon: (
         <Settings

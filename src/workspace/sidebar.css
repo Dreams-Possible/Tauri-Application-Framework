@@ -1,0 +1,10 @@
+/* 侧边面板显示当前活动入口注册的内容。 */
+.workspace-sidebar {
+    background: var(--theme-color-surface); /* 保留侧栏自己的面板底色，实测改为透明会改变右侧圆角边缘的颜色。 */
+    box-sizing: border-box; /* 将浮动卡片边框计入 Allotment 分配的尺寸。 */
+    border: var(--workspace-card-border) solid var(--theme-color-surface-border); /* 参考 VS Code floatingPanels.css 的卡片轮廓。 */
+    border-left: 0; /* floatingPanels.css 的 .sidebar.left 将接缝交给活动栏绘制。 */
+    border-radius: 0 var(--workspace-card-radius) var(--workspace-card-radius) 0; /* 只保留侧边栏外侧圆角。 */
+    height: 100%; /* 侧栏随分栏铺满高度，使左右两栏的上下边框对齐。 */
+    overflow: auto; /* 面板内容过高时仅在面板内滚动。 */
+}

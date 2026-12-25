@@ -1,4 +1,4 @@
-// 编辑器和前置窗口各自保存注册表和状态，只复用登记、查找与订阅机制。
+// 工作区各区域独立登记条目，需要切换视图的区域另外保存状态并通知订阅者。
 import {
     type ReactNode,
     useSyncExternalStore,
@@ -12,21 +12,16 @@ export interface ViewRegistration {
     readonly view: ReactNode;
 }
 
-// 每次创建都使用独立的注册表、快照和订阅者，注册视图不会自动打开它。
-export function createViewStore<T>(
-    kind: string,
-    initial: T,
-) {
+// 按编号登记条目，底部菜单和状态栏只需要注册表。
+export function createViewRegistry<Registration extends { readonly id: string }>(kind: string) {
     const log = Log.forModule("workspace");
     const views = new Map<
         string,
-        ViewRegistration
+        Registration
     >();
-    const listeners = new Set<() => void>();
-    let current = initial;
 
-    // 同一类视图的编号只能使用一次。
-    function register(entry: ViewRegistration) {
+    // 同一类条目的编号只能使用一次。
+    function register(entry: Registration) {
         if (views.has(entry.id)) {
             const message = `${kind} ID 重复：${entry.id}`;
             log.error(message);
@@ -39,8 +34,13 @@ export function createViewStore<T>(
         log.info(`注册${kind}：${entry.id}`);
     }
 
+    // 按注册顺序提供条目，供工作区排列入口。
+    function list(): readonly Registration[] {
+        return Array.from(views.values());
+    }
+
     // 打开前检查编号，避免无效请求改变当前显示的内容。
-    function requireView(id: string): ViewRegistration {
+    function requireView(id: string): Registration {
         const entry = views.get(id);
         if (!entry) {
             const message = `未注册的${kind}：${id}`;
@@ -49,6 +49,25 @@ export function createViewStore<T>(
         }
         return entry;
     }
+
+    return {
+        register,
+        list,
+        requireView,
+    };
+}
+
+// 活动、编辑器和前置窗口在各自的注册表上管理独立的视图状态。
+export function createViewStore<
+    T,
+    Registration extends { readonly id: string } = ViewRegistration,
+>(
+    kind: string,
+    initial: T,
+) {
+    const registry = createViewRegistry<Registration>(kind);
+    const listeners = new Set<() => void>();
+    let current = initial;
 
     // 普通回调和 React 组件读取同一份最新状态。
     function read(): T {
@@ -81,8 +100,9 @@ export function createViewStore<T>(
     }
 
     return {
-        register,
-        requireView,
+        register: registry.register,
+        list: registry.list,
+        requireView: registry.requireView,
         read,
         publish,
         subscribe,

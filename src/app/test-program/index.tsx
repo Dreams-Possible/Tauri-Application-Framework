@@ -1,10 +1,12 @@
 // 测试程序只保留一个顶部活动入口，用于验证应用可以接入工作区。
 import { FlaskConical } from "lucide-react";
+
 import {
     registerTranslations,
     useI18n,
 } from "../../framework/i18n";
-import { registerTopActivity } from "../../workspace";
+import { Activity } from "../../workspace";
+
 import "./test-program.css";
 
 // 注册测试占位界面需要的中英文文本。
@@ -31,8 +33,8 @@ function TestProgramSidebar() {
     );
 }
 
-// 将唯一的测试入口及其占位面板注册到顶部活动栏。
-registerTopActivity({
+// 一次注册测试活动的入口图标和侧边栏内容。
+Activity.register({
     id: "test-program",
     icon: (
         <FlaskConical
